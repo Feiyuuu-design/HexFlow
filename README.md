@@ -1,70 +1,89 @@
 # HexFlow
 
-Universal Serial Protocol Analyzer — a hardware-independent Python project for
-decoding configurable binary device protocols into meaningful physical values.
+Decode a sensor's hex dump into readings with units. Describe the fields once in JSON, then use the same template for a single frame or a file of captured HEX chunks.
 
-## Status
+**v0.1.0 CLI preview** · Python 3.10+ · Standard library at runtime
 
-Day 1 prototype (towards v0.1). HexFlow currently decodes complete frames from
-manual hexadecimal input. Serial I/O, stream framing, checksums, CRC, templates,
-visualisation and GUI are planned future work, not implemented features.
+## Try a sensor reading
 
-## Getting started
-
-Python 3.10+ is required. For a fresh environment:
+Run these commands from the project root with a Python 3.10+ interpreter. The examples use a fictional device and require no hardware.
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
-python -m hexflow
-python -m pytest -q
+python3 -m hexflow --protocol protocols/example_sensor.json "AA 02 E8 03 FF 9C 0B B8"
 ```
-
-Try a different input:
-
-```bash
-python -m hexflow "AA 01 01 F4 FB"
-```
-
-Expected result:
 
 ```text
-Raw frame: AA 01 01 F4 FB
-Distance: 500 mm
-Temperature: -5 °C
+Raw: AA 02 E8 03 FF 9C 0B B8
+Distance: 1000 mm
+Temperature: -10.0 °C
+Voltage: 3.0 V
 ```
 
-## How decoding works
+The [example template](protocols/example_sensor.json) describes three fields. Offsets start at zero and include the header.
 
-A field specifies its name, zero-based byte offset, binary type, byte order,
-scale, additive offset and unit. Field width is inferred from the binary type.
+| Bytes | HEX | Interpretation | Reading |
+| --- | --- | --- | --- |
+| 0–1 | AA 02 | Fixed header for stream detection | — |
+| 2–3 | E8 03 | Little-endian uint16 | 1000 mm |
+| 4–5 | FF 9C | Big-endian int16 × 0.1 | −10.0 °C |
+| 6–7 | 0B B8 | Big-endian uint16 × 0.001 | 3.0 V |
 
-```python
-from hexflow.parser import FieldSpec, decode_frame, parse_hex
+Run `python3 -m hexflow --help` for options. With no arguments, HexFlow runs a separate five-byte demo.
 
-frame = parse_hex("AA 01 00 FA 19")
-fields = [
-    FieldSpec("Distance", 2, "uint16", unit="mm"),
-    FieldSpec("Temperature", 4, "int8", unit="°C"),
-]
-print(decode_frame(frame, fields))
-# {'Distance': 250, 'Temperature': 25}
+## Check a frame with CRC
+
+```bash
+python3 -m hexflow --protocol protocols/example_sensor.json --crc16 "AA 02 E8 03 FF 9C 0B B8 4D 9C"
 ```
 
-The conversion is `physical_value = raw_value * scale + value_offset`.
+Use `--crc16` when the sender appends CRC-16/MODBUS over all preceding bytes, low byte first. HexFlow verifies and removes the two checksum bytes before decoding. Changing `E8` to `E9` while keeping `4D 9C` produces a CRC error. This option implements the checksum algorithm only.
 
-This sample defines a fictional sensor protocol; HexFlow does not infer
-meaning from unknown byte streams.
+## Recover frames from a capture
 
-## Roadmap
+```bash
+python3 -m hexflow --stream --protocol protocols/example_sensor.json \
+  --header "AA 02" --frame-length 10 --crc16 < examples/noisy_stream.hex
+```
 
-- v0.1: Manual hexadecimal input and basic decoding
-- v0.2: Editable protocol fields and conversions
-- v0.3: Serial communication
-- v0.4: Stream framing, integrity checks and CRC
-- v0.5: Live plotting
-- v0.6: Templates and CSV export
-- v1.0: Cross-platform desktop application
+The [sample capture](examples/noisy_stream.hex) starts with two noise bytes, splits a header across lines and contains a damaged frame between two good frames. Expect distances of **1000 mm** and **1025 mm**. The summary goes to standard error.
 
-No proprietary device code or protocols are included.
+```text
+Accepted: 2 | Rejected: 1 | Discarded bytes: 12 | Pending bytes: 0
+```
+
+- Supply plain HEX text on standard input. Each line can hold a partial frame or multiple frames. Keep the two digits of each byte together.
+- Set `--frame-length` to the total wire length, including the header and any CRC. The example uses 8 bytes without CRC or 10 with CRC.
+- HexFlow searches for the header, waits for a complete candidate and checks the optional CRC. On failure it advances one byte and searches again, preserving possible overlapping headers.
+- Rejected counts failed candidates. Discarded counts skipped bytes, including rejected data. Pending counts bytes left in the buffer at end of input.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | A single frame decoded, or a stream yielded at least one frame with no pending bytes. Check the summary for recoverable errors. |
+| 1 | No stream frame was accepted, or bytes remain buffered at end of input. |
+| 2 | Argument or input error, including a failed single-frame CRC. |
+
+## Describe another device
+
+Copy the example template and edit its nonempty `fields` array using the device manual. Each field uses `physical_value = raw_value × scale + value_offset`.
+
+| Key | Value |
+| --- | --- |
+| `name` | Required unique, nonempty string |
+| `byte_offset` | Required zero-based starting byte |
+| `data_type` | Required. Choose `uint8`, `int8`, `uint16`, `int16`, `uint32`, `int32`, `float32` or `float64`. The type determines width. |
+| `endian` | `big` (default) or `little` |
+| `scale`, `value_offset` | Numeric multiplier and additive offset, defaulting to 1 and 0 |
+| `unit` | Optional display label |
+
+The template defines fields. Stream header, length and CRC settings are command-line options. In single-frame mode with a custom template, the caller supplies the frame boundary. Verify the layout against a known measurement, as a wrong byte order can still produce a plausible value.
+
+## Development
+
+In an activated Python environment, install the test dependency and run the suite.
+
+```bash
+python3 -m pip install -r requirements-dev.txt
+python3 -m pytest -q
+```
+
+The [simulator](hexflow/simulator.py) generates synthetic frames for repeatable tests. The CLI consumes HEX text. Live serial ports, variable-length framing, plotting and CSV export are outside this preview. See [release notes](CHANGELOG.md).

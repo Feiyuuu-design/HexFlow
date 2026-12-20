@@ -1,0 +1,14 @@
+# HexFlow release notes
+
+## v0.1.0 — CLI preview (unreleased)
+
+Decode fixed-layout sensor frames from HEX text using JSON field templates. The included example combines a little-endian distance, a signed temperature and a scaled voltage.
+
+- Read one frame or replay a capture through standard input.
+- Recover frame boundaries across split reads and skip noise using a fixed header and wire length.
+- Enable CRC-16/MODBUS to reject damaged candidates and resume searching one byte later.
+- Reproduce a recovery case with the sample capture and run the hardware-free test suite.
+
+### Scope
+
+This preview runs from source with Python 3.10+. It has been tested with simulated data. Hardware compatibility, live serial I/O and a desktop interface remain future work.
