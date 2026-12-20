@@ -1,6 +1,6 @@
 # HexFlow release notes
 
-## v0.1.0 — CLI preview (unreleased)
+## v0.1.0 — CLI preview
 
 Decode fixed-layout sensor frames from HEX text using JSON field templates. The included example combines a little-endian distance, a signed temperature and a scaled voltage.
 
