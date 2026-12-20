@@ -2,7 +2,9 @@
 
 Decode a sensor's hex dump into readings with units. Describe the fields once in JSON, then use the same template for a single frame or a file of captured HEX chunks.
 
-**v0.1.0 CLI preview** · Python 3.10+ · Standard library at runtime
+**Development branch** · Python 3.10+ · PySerial for live I/O
+
+The [v0.1.0 CLI preview](https://github.com/Feiyuuu-design/HexFlow/releases/tag/v0.1.0) remains available as a hardware-free release.
 
 ## Try a sensor reading
 
@@ -62,6 +64,32 @@ Accepted: 2 | Rejected: 1 | Discarded bytes: 12 | Pending bytes: 0
 | 1 | No stream frame was accepted, or bytes remain buffered at end of input. |
 | 2 | Argument or input error, including a failed single-frame CRC. |
 
+## Listen to a serial device
+
+Install the live serial dependency in your Python environment:
+
+```bash
+python3 -m pip install -r requirements.txt
+```
+
+For a hardware-free two-terminal demonstration on macOS or Linux, start the fictional sensor from the project root:
+
+```bash
+python3 -m examples.virtual_sensor
+```
+
+In a second terminal, use the exact virtual port printed by that sensor (replace the example port below):
+
+```bash
+python3 -m hexflow.live --port /dev/ttys002 --baudrate 115200 \
+  --protocol protocols/example_sensor.json --header "AA 02" \
+  --frame-length 10 --crc16
+```
+
+Once the listener reports a connection, press Enter in the sensor terminal to send five frames. Stop the listener with Ctrl+C before closing the virtual sensor. For a physical sensor, use its actual serial device and documented framing and communication settings. Run `python3 -m hexflow.live --help` for all supported options.
+
+The two-terminal demonstration uses a Unix pseudo-terminal. Actual hardware and Windows serial compatibility have not yet been validated.
+
 ## Describe another device
 
 Copy the example template and edit its nonempty `fields` array using the device manual. Each field uses `physical_value = raw_value × scale + value_offset`.
@@ -79,11 +107,11 @@ The template defines fields. Stream header, length and CRC settings are command-
 
 ## Development
 
-In an activated Python environment, install the test dependency and run the suite.
+In an activated Python environment, install the runtime and test dependencies and run the suite.
 
 ```bash
 python3 -m pip install -r requirements-dev.txt
 python3 -m pytest -q
 ```
 
-The [simulator](hexflow/simulator.py) generates synthetic frames for repeatable tests. The CLI consumes HEX text. Live serial ports, variable-length framing, plotting and CSV export are outside this preview. See [release notes](CHANGELOG.md).
+The [simulator](hexflow/simulator.py) generates synthetic frames for repeatable tests. The original CLI consumes HEX text; the separate live CLI reads binary bytes from a serial connection. Variable-length framing, plotting and CSV export remain future work. See [release notes](CHANGELOG.md).

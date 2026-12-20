@@ -1,5 +1,11 @@
 # HexFlow release notes
 
+## Unreleased
+
+- Add configurable PySerial connections and serial port discovery.
+- Add continuous binary serial decoding with reusable protocol templates and optional CRC-16/MODBUS.
+- Add a Unix virtual sensor and automated live CLI integration tests. Hardware compatibility remains unverified.
+
 ## v0.1.0 — CLI preview
 
 Decode fixed-layout sensor frames from HEX text using JSON field templates. The included example combines a little-endian distance, a signed temperature and a scaled voltage.
