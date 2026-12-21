@@ -1,4 +1,6 @@
 """Qt panel for fixed-length live serial decoding."""
+import time
+
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QGroupBox,
@@ -12,6 +14,7 @@ from hexflow.parser import parse_hex, decode_frame
 from hexflow.protocol import load_fields
 from hexflow.checksum import verify_crc16
 from hexflow.sync import HeaderFrameBuffer
+from hexflow.plot_panel import PlotPanel
 
 
 class LivePanel(QWidget):
@@ -25,6 +28,9 @@ class LivePanel(QWidget):
         self.fields = []
         self.accepted = 0
         self.use_crc = False
+        # 绘图模块作为独立标签页，由主窗口加入界面。
+        self.plot_panel = PlotPanel()
+        self.session_start = 0.0
 
         layout = QVBoxLayout(self)
 
@@ -188,6 +194,9 @@ class LivePanel(QWidget):
         self.accepted = 0
         self.raw_log.clear()
         self.results.setRowCount(0)
+        # 连接成功后才重置历史；设备时间戳尚未纳入协议。
+        self.plot_panel.set_fields(fields)
+        self.session_start = time.monotonic()
         for widget in self.config_widgets:
             widget.setEnabled(False)
         self.connect_button.setEnabled(False)
@@ -209,13 +218,18 @@ class LivePanel(QWidget):
 
             # 从缓存中的数据提取、校验并解析所有有效帧
             latest = None
+            # 同一个读取块中的帧使用同一主机接收时间，不能伪造采样间隔。
+            elapsed = time.monotonic() - self.session_start
             for frame in self.buffer.feed(chunk):
                 payload = frame[:-2] if self.use_crc else frame
                 latest = decode_frame(payload, self.fields)
                 self.accepted += 1
+                self.plot_panel.record_sample(elapsed, latest)
 
             # 表格只显示最近一帧；统计仍记录所有有效帧
             if latest is not None:
+                # 一次读取可能有多帧：全部保存，只刷新图表一次。
+                self.plot_panel.refresh_plot()
                 self.results.setRowCount(len(self.fields))
                 for row, field in enumerate(self.fields):
                     value = latest[field.name]

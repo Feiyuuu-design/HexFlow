@@ -2,7 +2,7 @@
 
 Decode a sensor's hex dump into readings with units. Describe the fields once in JSON, then use the same template for a single frame or a file of captured HEX chunks.
 
-**Development branch** · Python 3.10+ · PySerial · optional PySide6 desktop GUI
+**Development branch** · Python 3.10+ · PySerial · optional PySide6 / PyQtGraph desktop GUI
 
 The [v0.1.0 CLI preview](https://github.com/Feiyuuu-design/HexFlow/releases/tag/v0.1.0) remains available as a hardware-free release.
 
@@ -17,6 +17,7 @@ python3 -m hexflow.gui
 
 - **Manual decoder:** select a JSON protocol, enter one HEX frame, optionally enable CRC, and click Decode.
 - **Live serial:** select or enter the serial port, configure the communication and fixed-length framing settings, then click Connect. The table displays the most recent valid readings; the bounded raw log shows received byte chunks.
+- **Plots:** select any decoded field and choose points, connecting lines, or both. Enter a positive symmetric uncertainty in the field's unit and click Apply to show error bars; clear the input and apply to remove them. Uncertainty is supplied by the user, not estimated by HexFlow. The most recent 1,000 accepted frames are retained in memory. The horizontal axis uses host reception time; frames received in the same chunk can share a time. Disconnecting retains the plot, while a new connection resets the history. Connecting lines are not model fits.
 - To try live reception without hardware on macOS or Linux, run `python3 -m examples.virtual_sensor` in a second terminal. Enter its printed port in the GUI and connect before pressing Enter in the sensor terminal. Use the example template, header `AA 02`, total length 10, and CRC-16/MODBUS enabled. Disconnect the GUI before closing the virtual sensor.
 
 Actual hardware compatibility and Windows desktop behavior remain unverified.
@@ -129,6 +130,6 @@ python3 -m pip install -r requirements-dev.txt
 python3 -m pytest -q
 ```
 
-Install `requirements-gui.txt` as well to run the optional GUI tests. The Qt tests use the offscreen platform by default and are skipped when PySide6 is unavailable.
+Install `requirements-gui.txt` as well to run the optional GUI tests. The Qt tests use the offscreen platform by default and are skipped when PySide6 or PyQtGraph is unavailable.
 
-The [simulator](hexflow/simulator.py) generates synthetic frames for repeatable tests. The original CLI consumes HEX text; the separate live CLI reads binary bytes from a serial connection. Variable-length framing, plotting and CSV export remain future work. See [release notes](CHANGELOG.md).
+The [simulator](hexflow/simulator.py) generates synthetic frames for repeatable tests. The original CLI consumes HEX text; the separate live CLI reads binary bytes from a serial connection. Variable-length framing, model fitting, statistical diagnostics and CSV export remain future work. See [release notes](CHANGELOG.md).

@@ -124,13 +124,14 @@ class FrameDecoder(QWidget):
 def main():
     # QApplication 负责处理鼠标、键盘等界面事件
     app = QApplication(sys.argv)
-    # 两个独立标签页共享底层解析引擎
+    # 三个标签页共享解析引擎，绘图页接收串口解析后的数据。
     window = QTabWidget()
     window.setWindowTitle("HexFlow — Serial Protocol Analyzer")
     window.resize(850, 720)
     window.addTab(FrameDecoder(), "Manual decoder")
     live = LivePanel(DEFAULT_PROTOCOL)
     window.addTab(live, "Live serial")
+    window.addTab(live.plot_panel, "Plots")
     app.aboutToQuit.connect(live.disconnect_serial)
     window.show()
 

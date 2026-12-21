@@ -7,6 +7,7 @@ import pytest
 # 在 CI 等无显示器的环境下也能测试 GUI 逻辑
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
+pytest.importorskip("pyqtgraph")
 from PySide6.QtWidgets import QApplication
 from hexflow.gui import FrameDecoder
 from hexflow.live_panel import LivePanel
@@ -74,6 +75,7 @@ def test_live_loopback(app):
         panel.poll_serial()
         assert panel.accepted == 0
         assert panel.results.rowCount() == 0
+        assert len(panel.plot_panel.samples) == 0
 
         # 完成第一帧、加入损坏帧和第二帧
         panel.connection.write(frames[0][3:] + bytes(bad) + frames[1])
@@ -82,11 +84,17 @@ def test_live_loopback(app):
         assert panel.buffer.rejected_frames == 1
         assert panel.results.item(0, 1).text() == "1025"
         assert panel.results.item(2, 1).text() == "3.01"
+        # 粘包中的两帧均进入绘图历史，CRC 失败的帧不进入。
+        assert [values["Distance"] for _, values in panel.plot_panel.samples] == [1000, 1025]
+        assert len(panel.plot_panel.curve.getData()[0]) == 2
         assert "FF 12 AA" in panel.raw_log.toPlainText()
     finally:
         panel.disconnect_serial()
         assert not panel.timer.isActive()
         assert panel.connection is None
+        # 断开连接仍保留最后一批数据，便于查看。
+        assert len(panel.plot_panel.samples) == 2
+        panel.plot_panel.close()
         panel.close()
 
 
@@ -101,4 +109,5 @@ def test_live_configuration_error(app):
         assert "Frame length is too short" in panel.status.text()
     finally:
         panel.disconnect_serial()
+        panel.plot_panel.close()
         panel.close()

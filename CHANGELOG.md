@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add live plots with selectable fields, visible sample markers, display modes, bounded histories and optional user-supplied symmetric error bars. Reception times are host-side, not device timestamps.
+
 - Add an optional PySide6 desktop interface for manual HEX decoding and live serial monitoring.
 - Add serial settings, JSON import, latest readings, bounded raw reception log and automated GUI tests.
 
