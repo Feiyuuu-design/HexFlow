@@ -1,3 +1,4 @@
 -r requirements.txt
+-r requirements-analysis.txt
 PySide6>=6.9,<7
 pyqtgraph>=0.14,<0.15

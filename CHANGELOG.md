@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an independent linear fitting and reference-model evaluation engine with R², RMSE, residuals and configurable uncertainty-bound flags. Include a hardware-free example and automated tests. Desktop fitting controls are not yet included.
+
 - Add live plots with selectable fields, visible sample markers, display modes, bounded histories and optional user-supplied symmetric error bars. Reception times are host-side, not device timestamps.
 
 - Add an optional PySide6 desktop interface for manual HEX decoding and live serial monitoring.

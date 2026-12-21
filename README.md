@@ -22,6 +22,25 @@ python3 -m hexflow.gui
 
 Actual hardware compatibility and Windows desktop behavior remain unverified.
 
+## Model fitting engine (development preview)
+
+The independent NumPy-based fitting module can evaluate a fixed reference line
+or compute an unweighted least-squares line. The model diagnostics also accept
+predictions from other functions. Try the hardware-free example:
+
+```bash
+python3 -m pip install -r requirements-analysis.txt
+python3 -m examples.fit_demo
+```
+
+The example compares the fixed model y = x and an automatically fitted line
+using the same four samples. R² is a model fit score, not measurement accuracy.
+Negative scores remain negative; constant observations have undefined R².
+RMSE uses the same units as the measured field. User-supplied symmetric error
+bounds flag deviations without deleting samples or changing the fit. No
+uncertainty is assumed when none is supplied. This engine is not yet exposed
+in the desktop interface; nonlinear fits and fit overlays are future work.
+
 ## Try a sensor reading
 
 Run these commands from the project root with a Python 3.10+ interpreter. The examples use a fictional device and require no hardware.
@@ -132,4 +151,4 @@ python3 -m pytest -q
 
 Install `requirements-gui.txt` as well to run the optional GUI tests. The Qt tests use the offscreen platform by default and are skipped when PySide6 or PyQtGraph is unavailable.
 
-The [simulator](hexflow/simulator.py) generates synthetic frames for repeatable tests. The original CLI consumes HEX text; the separate live CLI reads binary bytes from a serial connection. Variable-length framing, model fitting, statistical diagnostics and CSV export remain future work. See [release notes](CHANGELOG.md).
+The [simulator](hexflow/simulator.py) generates synthetic frames for repeatable tests. The original CLI consumes HEX text; the separate live CLI reads binary bytes from a serial connection. Variable-length framing, desktop fit controls, nonlinear fitting and CSV export remain future work. See [release notes](CHANGELOG.md).
