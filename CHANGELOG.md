@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add live serial command transmission in HEX, ASCII and bounded binary-file modes, escaped ASCII reception display, continuous CSV recording and recent-frame export with dynamic field columns and raw wire bytes.
+
 - Add a visual protocol editor with canonical JSON save/load, numeric field validation, optional fixed-length framing metadata, HEX test-frame decoding and safe application of saved templates to the desktop decoders.
 
 - Add a desktop Analysis workspace with live snapshots, isolated synthetic demos, background fitting, reference models, residual plots, uncertainty-bound highlights and model-derived characteristic points.

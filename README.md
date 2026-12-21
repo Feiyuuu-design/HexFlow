@@ -18,9 +18,19 @@ python3 -m hexflow.gui
 - **Manual decoder:** select a JSON protocol, enter one HEX frame, optionally enable CRC, and click Decode.
 - **Live serial:** select or enter the serial port, configure the communication and fixed-length framing settings, then click Connect. The table displays the most recent valid readings; the bounded raw log shows received byte chunks.
 - **Plots:** select any decoded field and choose points, connecting lines, or both. Enter a positive symmetric uncertainty in the field's unit and click Apply to show error bars; clear the input and apply to remove them. Uncertainty is supplied by the user, not estimated by HexFlow. The most recent 1,000 accepted frames are retained in memory. The horizontal axis uses host reception time; frames received in the same chunk can share a time. Disconnecting retains the plot, while a new connection resets the history. Connecting lines are not model fits.
+- **Serial commands and CSV:** the live page sends exact HEX bytes, ASCII commands with optional LF/CR/CRLF, or a binary file up to 1,024 bytes. No checksum is automatically appended. RX traffic can be shown as HEX or escaped ASCII. Use Record CSV to stream accepted frames from that moment until Stop recording or disconnect, without the plot-history limit. Export recent CSV saves the last 1,000 accepted frames from the current/last connection. Records include host elapsed seconds, complete raw wire HEX, and dynamic field/unit columns. Files use UTF-8 with BOM and are never overwritten; select a new filename.
 - **Analysis:** capture a snapshot of the current live plot or load one of the synthetic demo signals. Choose a field, model, and automatic/reference mode; enter optional starting parameters or required reference parameters as comma-separated values. Error bars and a threshold multiplier flag deviations without removing samples. The fit runs in a background worker and displays the model curve, residuals, R², RMSE and in-range model features. Captures remain stable while the live monitor continues receiving. Demo data are explicitly synthetic and do not enter live acquisition.
 - **Protocols:** create, open and save JSON templates with editable fields, byte offsets, types, endianness, scale, additive value offset and units. Field width is derived from the numeric type. Optional fixed-length framing saves the header, total wire length and CRC-16/MODBUS setting. Validate a sample HEX frame before saving, then click Use saved template to apply it to both decoders while disconnected. Live framing settings can still be adjusted before connection. Existing fields-only templates remain supported. The editor writes the documented canonical template keys.
 - To try live reception without hardware on macOS or Linux, run `python3 -m examples.virtual_sensor` in a second terminal. Enter its printed port in the GUI and connect before pressing Enter in the sensor terminal. Use the example template, header `AA 02`, total length 10, and CRC-16/MODBUS enabled. Disconnect the GUI before closing the virtual sensor.
+
+To verify that field names and units follow the selected device rather than
+being hard-coded, open `protocols/example_pressure_current.json` in Live
+serial while disconnected. Enter `loop://` as the port, connect, and send
+`B0 03 E8 C4 09` in HEX mode. The fictional five-byte frame returns Pressure
+100 kPa and Current 2.5 A. The template automatically sets header B0, total
+length 5 and disables CRC. Try recording before sending and capture the
+live snapshot in Analysis; only the new fields will appear. This loopback
+test does not use a physical sensor.
 
 Actual hardware compatibility and Windows desktop behavior remain unverified.
 
@@ -186,4 +196,4 @@ python3 -m pytest -q
 
 Install `requirements-gui.txt` as well to run the optional GUI tests. The Qt tests use the offscreen platform by default and are skipped when PySide6 or PyQtGraph is unavailable.
 
-The [simulator](hexflow/simulator.py) generates synthetic frames for repeatable tests. The original CLI consumes HEX text; the separate live CLI reads binary bytes from a serial connection. Variable-length framing, CSV export remain future work. See [release notes](CHANGELOG.md).
+The [simulator](hexflow/simulator.py) generates synthetic frames for repeatable tests. The original CLI consumes HEX text; the separate live CLI reads binary bytes from a serial connection. Variable-length framing and further hardware validation remain future work. See [release notes](CHANGELOG.md).

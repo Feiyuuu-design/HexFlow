@@ -1,0 +1,26 @@
+{
+    "name": "Fictional Pressure and Current Sensor",
+    "fields": [
+        {
+            "name": "Pressure",
+            "byte_offset": 1,
+            "data_type": "uint16",
+            "endian": "big",
+            "scale": 0.1,
+            "unit": "kPa"
+        },
+        {
+            "name": "Current",
+            "byte_offset": 3,
+            "data_type": "int16",
+            "endian": "little",
+            "scale": 0.001,
+            "unit": "A"
+        }
+    ],
+    "framing": {
+        "header": "B0",
+        "frame_length": 5,
+        "crc16": false
+    }
+}
