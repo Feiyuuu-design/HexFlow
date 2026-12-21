@@ -39,7 +39,26 @@ Negative scores remain negative; constant observations have undefined R².
 RMSE uses the same units as the measured field. User-supplied symmetric error
 bounds flag deviations without deleting samples or changing the fit. No
 uncertainty is assumed when none is supplied. This engine is not yet exposed
-in the desktop interface; nonlinear fits and fit overlays are future work.
+in the desktop interface; fit overlays and controls are future work.
+
+The model registry in `hexflow.models` supports linear and quadratic models,
+exponential growth and decay, Gaussian peaks/dips, and sinusoidal signals.
+Automatic fitting and evaluation of fixed reference parameters use the same
+diagnostic metrics. Try the noisy synthetic data example:
+
+```bash
+python3 -m examples.model_demo
+```
+
+The nonlinear optimizer requires initial parameters; the engine estimates
+several candidates automatically, or accepts explicit initial parameters.
+Automatic nonlinear and quadratic fits use `t = x - origin`, where origin
+is the smallest x value. The output includes the origin. Fixed reference
+models default to origin zero. Exponential auto-fits require a time constant
+greater than or equal to the observed span divided by 100. Sine initialization
+searches a finite heuristic frequency range and accepts explicit starting
+parameters. A converged result is not proof of a unique or physically correct
+model. Fits are unweighted and never delete flagged measurements.
 
 ## Try a sensor reading
 
@@ -151,4 +170,4 @@ python3 -m pytest -q
 
 Install `requirements-gui.txt` as well to run the optional GUI tests. The Qt tests use the offscreen platform by default and are skipped when PySide6 or PyQtGraph is unavailable.
 
-The [simulator](hexflow/simulator.py) generates synthetic frames for repeatable tests. The original CLI consumes HEX text; the separate live CLI reads binary bytes from a serial connection. Variable-length framing, desktop fit controls, nonlinear fitting and CSV export remain future work. See [release notes](CHANGELOG.md).
+The [simulator](hexflow/simulator.py) generates synthetic frames for repeatable tests. The original CLI consumes HEX text; the separate live CLI reads binary bytes from a serial connection. Variable-length framing, desktop fit controls and CSV export remain future work. See [release notes](CHANGELOG.md).

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a selectable mathematical model registry with quadratic, exponential growth/decay, Gaussian and sinusoidal fitting; support fixed reference parameters, automatic or manual initial guesses and shared fit diagnostics. Add a synthetic noisy-data demonstration.
+
 - Add an independent linear fitting and reference-model evaluation engine with R², RMSE, residuals and configurable uncertainty-bound flags. Include a hardware-free example and automated tests. Desktop fitting controls are not yet included.
 
 - Add live plots with selectable fields, visible sample markers, display modes, bounded histories and optional user-supplied symmetric error bars. Reception times are host-side, not device timestamps.
