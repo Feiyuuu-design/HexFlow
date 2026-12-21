@@ -12,10 +12,11 @@ from PySide6.QtWidgets import (
 
 # 复用项目已有的解析、协议加载和 CRC 模块
 from hexflow.parser import parse_hex, decode_frame
-from hexflow.protocol import load_fields
+from hexflow.protocol import load_template, decode_template_frame
 from hexflow.checksum import verify_crc16
 from hexflow.live_panel import LivePanel
 from hexflow.analysis_panel import AnalysisPanel
+from hexflow.protocol_editor import ProtocolEditor
 
 # 默认示例路径从代码位置计算，而不是依赖终端所在目录
 DEFAULT_PROTOCOL = Path(__file__).resolve().parents[1] / "protocols" / "example_sensor.json"
@@ -81,10 +82,19 @@ class FrameDecoder(QWidget):
             "JSON files (*.json)"
         )
         if path:
-            # 切换协议后清除旧读数，避免把它们当成新协议的结果
-            self.protocol_path.setText(path)
-            self.results.setRowCount(0)
-            self.status.setText("Protocol selected. Ready to decode.")
+            try:
+                self.set_protocol(path)
+            except (OSError, ValueError, TypeError) as error:
+                self.status.setText(f"Error: {error}")
+
+    def set_protocol(self, path, template=None):
+        # 如果模板保存了帧规则，手动解码直接使用这些规则。
+        template = template if template is not None else load_template(path)
+        self.protocol_path.setText(str(path))
+        self.results.setRowCount(0)
+        self.crc_checkbox.setEnabled(template.framing is None)
+        self.crc_checkbox.setChecked(template.framing.crc16 if template.framing else False)
+        self.status.setText("Protocol selected. Ready to decode.")
 
     def decode(self):
         # 每次解析前清空旧值，失败时也不会残留上次的数据
@@ -95,16 +105,22 @@ class FrameDecoder(QWidget):
             if not frame:
                 raise ValueError("Enter at least one byte")
 
-            # 根据用户选择验证 CRC，并去掉末尾校验字段
-            payload = frame
-            if self.crc_checkbox.isChecked():
-                if not verify_crc16(frame):
-                    raise ValueError("CRC validation failed")
-                payload = frame[:-2]
-
-            # 使用同一个 JSON 解析引擎载入规则并解码
-            fields = load_fields(self.protocol_path.text())
-            values = decode_frame(payload, fields)
+            template = load_template(self.protocol_path.text())
+            fields = template.fields
+            if template.framing is not None:
+                # 完整模板自动校验帧头、总长度及 CRC。
+                self.crc_checkbox.setChecked(template.framing.crc16)
+                self.crc_checkbox.setEnabled(False)
+                values = decode_template_frame(frame, template)
+            else:
+                # 旧版 fields-only 模板继续允许用户单独选择校验。
+                self.crc_checkbox.setEnabled(True)
+                payload = frame
+                if self.crc_checkbox.isChecked():
+                    if not verify_crc16(frame):
+                        raise ValueError("CRC validation failed")
+                    payload = frame[:-2]
+                values = decode_frame(payload, fields)
 
             # 填充结果表格；只调整显示精度，不改变底层数值
             self.results.setRowCount(len(fields))
@@ -122,19 +138,51 @@ class FrameDecoder(QWidget):
             self.status.setText(f"Error: {error}")
 
 
+class HexFlowWindow(QTabWidget):
+    """主窗口负责标签页之间的协作，而不执行解析或数值计算。"""
+
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("HexFlow — Serial Protocol Analyzer")
+        self.resize(1000, 800)
+        self.manual = FrameDecoder()
+        self.live = LivePanel(DEFAULT_PROTOCOL)
+        self.editor = ProtocolEditor(DEFAULT_PROTOCOL)
+        self.analysis = AnalysisPanel(self.live.plot_panel)
+        self.addTab(self.manual, "Manual decoder")
+        self.addTab(self.live, "Live serial")
+        self.addTab(self.live.plot_panel, "Plots")
+        self.addTab(self.analysis, "Analysis")
+        self.addTab(self.editor, "Protocols")
+        self.editor.use_requested.connect(self.apply_saved_protocol)
+
+    def apply_saved_protocol(self, path):
+        # 禁止在实时连接期间更改解码协议，避免混合不同设备的数据。
+        if self.live.connection is not None:
+            self.editor.status.setText("Disconnect the live serial port before applying a template.")
+            return
+        try:
+            template = load_template(path)
+            self.manual.set_protocol(path, template)
+            self.live.set_protocol(path, template)
+            self.editor.status.setText("Applied to Manual decoder and Live serial.")
+        except (OSError, ValueError, TypeError) as error:
+            self.editor.status.setText(f"Error: {error}")
+
+    def closeEvent(self, event):
+        # 关闭窗口前提醒用户保存尚未写入磁盘的协议。
+        if not self.editor.confirm_discard():
+            event.ignore()
+            return
+        self.live.disconnect_serial()
+        super().closeEvent(event)
+
+
 def main():
     # QApplication 负责处理鼠标、键盘等界面事件
     app = QApplication(sys.argv)
-    # 四个标签页共享解析引擎；分析页使用独立的数据快照。
-    window = QTabWidget()
-    window.setWindowTitle("HexFlow — Serial Protocol Analyzer")
-    window.resize(1000, 800)
-    window.addTab(FrameDecoder(), "Manual decoder")
-    live = LivePanel(DEFAULT_PROTOCOL)
-    window.addTab(live, "Live serial")
-    window.addTab(live.plot_panel, "Plots")
-    window.addTab(AnalysisPanel(live.plot_panel), "Analysis")
-    app.aboutToQuit.connect(live.disconnect_serial)
+    window = HexFlowWindow()
+    app.aboutToQuit.connect(window.live.disconnect_serial)
     window.show()
 
     # 进入事件循环，直到用户关闭窗口

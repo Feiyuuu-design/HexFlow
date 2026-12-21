@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a visual protocol editor with canonical JSON save/load, numeric field validation, optional fixed-length framing metadata, HEX test-frame decoding and safe application of saved templates to the desktop decoders.
+
 - Add a desktop Analysis workspace with live snapshots, isolated synthetic demos, background fitting, reference models, residual plots, uncertainty-bound highlights and model-derived characteristic points.
 
 - Add a selectable mathematical model registry with quadratic, exponential growth/decay, Gaussian and sinusoidal fitting; support fixed reference parameters, automatic or manual initial guesses and shared fit diagnostics. Add a synthetic noisy-data demonstration.

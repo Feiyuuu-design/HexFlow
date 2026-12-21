@@ -19,6 +19,7 @@ python3 -m hexflow.gui
 - **Live serial:** select or enter the serial port, configure the communication and fixed-length framing settings, then click Connect. The table displays the most recent valid readings; the bounded raw log shows received byte chunks.
 - **Plots:** select any decoded field and choose points, connecting lines, or both. Enter a positive symmetric uncertainty in the field's unit and click Apply to show error bars; clear the input and apply to remove them. Uncertainty is supplied by the user, not estimated by HexFlow. The most recent 1,000 accepted frames are retained in memory. The horizontal axis uses host reception time; frames received in the same chunk can share a time. Disconnecting retains the plot, while a new connection resets the history. Connecting lines are not model fits.
 - **Analysis:** capture a snapshot of the current live plot or load one of the synthetic demo signals. Choose a field, model, and automatic/reference mode; enter optional starting parameters or required reference parameters as comma-separated values. Error bars and a threshold multiplier flag deviations without removing samples. The fit runs in a background worker and displays the model curve, residuals, R², RMSE and in-range model features. Captures remain stable while the live monitor continues receiving. Demo data are explicitly synthetic and do not enter live acquisition.
+- **Protocols:** create, open and save JSON templates with editable fields, byte offsets, types, endianness, scale, additive value offset and units. Field width is derived from the numeric type. Optional fixed-length framing saves the header, total wire length and CRC-16/MODBUS setting. Validate a sample HEX frame before saving, then click Use saved template to apply it to both decoders while disconnected. Live framing settings can still be adjusted before connection. Existing fields-only templates remain supported. The editor writes the documented canonical template keys.
 - To try live reception without hardware on macOS or Linux, run `python3 -m examples.virtual_sensor` in a second terminal. Enter its printed port in the GUI and connect before pressing Enter in the sensor terminal. Use the example template, header `AA 02`, total length 10, and CRC-16/MODBUS enabled. Disconnect the GUI before closing the virtual sensor.
 
 Actual hardware compatibility and Windows desktop behavior remain unverified.
@@ -157,7 +158,22 @@ Copy the example template and edit its nonempty `fields` array using the device 
 | `scale`, `value_offset` | Numeric multiplier and additive offset, defaulting to 1 and 0 |
 | `unit` | Optional display label |
 
-The template defines fields. Stream header, length and CRC settings are command-line options. In single-frame mode with a custom template, the caller supplies the frame boundary. Verify the layout against a known measurement, as a wrong byte order can still produce a plausible value.
+An optional framing block can be added alongside the existing `name` and
+`fields` keys, for example:
+
+```json
+"framing": {
+    "header": "AA 02",
+    "frame_length": 10,
+    "crc16": true
+}
+```
+
+This is a fragment of a template, not a complete JSON file. Only fixed-length
+header-based framing and the optional CRC-16/MODBUS algorithm are supported
+here. Byte widths are derived from the field type; arbitrary field overlaps
+are allowed for devices with alternate interpretations of the same bytes.
+A template can optionally contain a framing object. The desktop manual decoder enforces those settings and the live GUI pre-fills them. The CLI continues to take stream header, length and CRC settings as command-line options. In single-frame mode with a custom template, the caller supplies the frame boundary. Verify the layout against a known measurement, as a wrong byte order can still produce a plausible value.
 
 ## Development
 

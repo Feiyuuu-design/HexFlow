@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
 
 from hexflow.transport import available_ports, open_port
 from hexflow.parser import parse_hex, decode_frame
-from hexflow.protocol import load_fields
+from hexflow.protocol import load_fields, load_template
 from hexflow.checksum import verify_crc16
 from hexflow.sync import HeaderFrameBuffer
 from hexflow.plot_panel import PlotPanel
@@ -155,7 +155,27 @@ class LivePanel(QWidget):
             "JSON files (*.json)"
         )
         if path:
-            self.protocol_path.setText(path)
+            try:
+                self.set_protocol(path)
+            except (OSError, ValueError, TypeError) as error:
+                self.status.setText(f"Error: {error}")
+
+    def set_protocol(self, path, template=None):
+        # 保存过帧结构的模板自动填充串口成帧参数；旧模板保持手动配置。
+        if self.connection is not None:
+            raise ValueError("Disconnect before changing the protocol")
+        template = template if template is not None else load_template(path)
+        self.protocol_path.setText(str(path))
+        if template.framing is not None:
+            self.header.setText(template.framing.header.hex(" ").upper())
+            self.frame_length.setValue(template.framing.frame_length)
+            self.crc.setChecked(template.framing.crc16)
+        message = "Protocol selected. Ready to connect." if template.framing else (
+            "Fields-only template selected. Verify header, frame length and CRC before connecting."
+        )
+        if self.results.rowCount():
+            message += " | Last readings retained until reconnect"
+        self.status.setText(message)
 
     def connect_serial(self):
         if self.connection is not None:
