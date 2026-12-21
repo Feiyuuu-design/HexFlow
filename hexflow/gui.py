@@ -15,6 +15,7 @@ from hexflow.parser import parse_hex, decode_frame
 from hexflow.protocol import load_fields
 from hexflow.checksum import verify_crc16
 from hexflow.live_panel import LivePanel
+from hexflow.analysis_panel import AnalysisPanel
 
 # 默认示例路径从代码位置计算，而不是依赖终端所在目录
 DEFAULT_PROTOCOL = Path(__file__).resolve().parents[1] / "protocols" / "example_sensor.json"
@@ -124,14 +125,15 @@ class FrameDecoder(QWidget):
 def main():
     # QApplication 负责处理鼠标、键盘等界面事件
     app = QApplication(sys.argv)
-    # 三个标签页共享解析引擎，绘图页接收串口解析后的数据。
+    # 四个标签页共享解析引擎；分析页使用独立的数据快照。
     window = QTabWidget()
     window.setWindowTitle("HexFlow — Serial Protocol Analyzer")
-    window.resize(850, 720)
+    window.resize(1000, 800)
     window.addTab(FrameDecoder(), "Manual decoder")
     live = LivePanel(DEFAULT_PROTOCOL)
     window.addTab(live, "Live serial")
     window.addTab(live.plot_panel, "Plots")
+    window.addTab(AnalysisPanel(live.plot_panel), "Analysis")
     app.aboutToQuit.connect(live.disconnect_serial)
     window.show()
 
