@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add an optional PySide6 desktop interface for manual HEX decoding and live serial monitoring.
+- Add serial settings, JSON import, latest readings, bounded raw reception log and automated GUI tests.
+
 - Add configurable PySerial connections and serial port discovery.
 - Add continuous binary serial decoding with reusable protocol templates and optional CRC-16/MODBUS.
 - Add a Unix virtual sensor and automated live CLI integration tests. Hardware compatibility remains unverified.
