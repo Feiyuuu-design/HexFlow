@@ -1,7 +1,7 @@
 """Qt import dialog: extract local PDF text, run Ollama, review a JSON draft."""
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot, Qt, QUrl
+from PySide6.QtCore import QBuffer, QIODevice, QObject, QRunnable, QThreadPool, Signal, Slot, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtPdf import QPdfDocument
 from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QSplitter
@@ -24,9 +24,20 @@ def read_manual(path):
         return path.read_text(encoding="utf-8-sig")
     if path.suffix.lower() != ".pdf":
         raise ValueError("Choose a text PDF or UTF-8 TXT/MD document.")
+    # Read bounded PDF bytes into memory so Qt does not retain a file handle
+    # on Windows. Keep the buffer alive until the document is closed.
+    with path.open("rb") as stream:
+        data = stream.read(MAX_FILE_BYTES + 1)
+    if len(data) > MAX_FILE_BYTES:
+        raise ValueError("File exceeds 15 MB. Open only the relevant protocol pages.")
+    buffer = QBuffer()
+    buffer.setData(data)
+    if not buffer.open(QIODevice.OpenModeFlag.ReadOnly):
+        raise ValueError("PDF could not be opened. Export an unlocked text PDF.")
     document = QPdfDocument(None)
     try:
-        if document.load(str(path)) != QPdfDocument.Error.None_:
+        document.load(buffer)
+        if document.error() != QPdfDocument.Error.None_ or document.status() != QPdfDocument.Status.Ready:
             raise ValueError("PDF could not be opened. Export an unlocked text PDF.")
         if not 1 <= document.pageCount() <= MAX_PAGES:
             raise ValueError("PDF exceeds 80 pages or contains no readable pages.")
@@ -41,6 +52,7 @@ def read_manual(path):
         return "\n\n".join(parts)
     finally:
         document.close()
+        buffer.close()
 
 
 class ImportSignals(QObject):

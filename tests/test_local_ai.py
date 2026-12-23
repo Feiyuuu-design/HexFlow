@@ -28,8 +28,10 @@ def test_asset_detection(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("cpu", [False, True])
 def test_private_command(cpu):
-    cmd = ai._command(ai.LocalAssets(Path("/runtime/engine"), Path("/runtime/weights")), 34567, "secret", cpu)
-    assert cmd[0] == "/runtime/engine"
+    assets = ai.LocalAssets(Path("runtime") / "engine", Path("runtime") / "weights")
+    cmd = ai._command(assets, 34567, "secret", cpu)
+    assert Path(cmd[0]) == assets.executable
+    assert Path(cmd[cmd.index("-m") + 1]) == assets.model
     assert cmd[cmd.index("--host") + 1] == "127.0.0.1"
     assert cmd[cmd.index("--port") + 1] == "34567"
     assert cmd[cmd.index("--api-key") + 1] == "secret"

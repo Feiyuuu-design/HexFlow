@@ -136,17 +136,22 @@ def test_pdf_and_draft_editor(tmp_path):
     pytest.importorskip("PySide6")
     pytest.importorskip("pyqtgraph")
     from PySide6.QtWidgets import QApplication
-    from PySide6.QtGui import QPdfWriter, QPainter
+    from hexflow.desktop_smoke import write_smoke_pdf
     from hexflow.import_dialog import read_manual, ImportDialog
     from hexflow.protocol_editor import ProtocolEditor
     app = QApplication.instance() or QApplication([])
     path = tmp_path / "manual.pdf"
-    writer = QPdfWriter(str(path))
-    painter = QPainter(writer)
-    painter.drawText(100, 100, "Known response 01 03 04")
-    painter.end()
-    del writer
+    write_smoke_pdf(path, "Known response 01 03 04")
     assert "Known response 01 03 04" in read_manual(path)
+    path.unlink()  # Windows must permit deleting the imported source immediately.
+    write_smoke_pdf(path, "")
+    with pytest.raises(ValueError, match="no text layer"):
+        read_manual(path)
+    path.unlink()
+    path.write_bytes(b"Invalid PDF")
+    with pytest.raises(ValueError, match="PDF could not be opened"):
+        read_manual(path)
+    path.unlink()
     manual = tmp_path / "manual.txt"
     manual.write_text(SOURCE, encoding="utf-8")
     assert read_manual(manual) == SOURCE

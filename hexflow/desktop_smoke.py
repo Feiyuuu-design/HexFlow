@@ -15,6 +15,35 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
+def write_smoke_pdf(path: Path, text: str):
+    """Write a deterministic text PDF without depending on OS-installed fonts.
+
+    The PDF core Helvetica font and an explicit text operator make this a
+    portable fixture for both the source tests and the packaged Qt extractor.
+    """
+    escaped = text.encode("ascii").replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
+    contents = b"BT /F1 12 Tf 72 720 Td (" + escaped + b") Tj ET\n"
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+        b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        b"<< /Length %d >>\nstream\n" % len(contents) + contents + b"endstream",
+    ]
+    pdf = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for number, content in enumerate(objects, 1):
+        offsets.append(len(pdf))
+        pdf.extend(b"%d 0 obj\n" % number + content + b"\nendobj\n")
+    xref = len(pdf)
+    pdf.extend(b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1))
+    for offset in offsets:
+        pdf.extend(b"%010d 00000 n \n" % offset)
+    pdf.extend(b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, xref))
+    path.write_bytes(pdf)
+
+
 def verify_desktop(window, default_protocol: Path):
     """验证应用内置资源、Qt、真实打包后的 Python 库和虚拟串口。"""
     # 解析应用内部 JSON，确认资源路径与当前工作目录无关。
@@ -29,16 +58,12 @@ def verify_desktop(window, default_protocol: Path):
     require(window.manual.results.item(0, 1).text() == "48.6", "Bundled sensor template failed")
     require(window.manual.results.item(1, 1).text() == "-9.7", "Bundled signed temperature failed")
     # 真实打包的 Qt PDF 模块必须能提取通信手册文本；不需要 AI 模型。
-    from PySide6.QtGui import QPdfWriter, QPainter
     from hexflow.import_dialog import read_manual
     with TemporaryDirectory(prefix="hexflow-pdf-smoke-") as directory:
         pdf_path = Path(directory) / "demo.pdf"
-        writer = QPdfWriter(str(pdf_path))
-        painter = QPainter(writer)
-        painter.drawText(100, 100, "HEX B0 03 E8 C4 09")
-        painter.end()
-        del writer
+        write_smoke_pdf(pdf_path, "HEX B0 03 E8 C4 09")
         require("HEX B0 03 E8 C4 09" in read_manual(pdf_path), "Bundled PDF extraction failed")
+        pdf_path.unlink()  # The importer must release the source immediately.
     # 发行包也要验证真正的 Qt 信号连接；用模拟推理避免依赖 Ollama 或联网。
     from PySide6.QtWidgets import QApplication
     from hexflow import import_dialog
