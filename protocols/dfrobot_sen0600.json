@@ -1,0 +1,33 @@
+{
+    "name": "DFRobot SEN0600 — soil moisture and temperature, address 1",
+    "fields": [
+        {
+            "name": "Soil moisture",
+            "byte_offset": 3,
+            "data_type": "uint16",
+            "endian": "big",
+            "scale": 0.1,
+            "unit": "%"
+        },
+        {
+            "name": "Temperature",
+            "byte_offset": 5,
+            "data_type": "int16",
+            "endian": "big",
+            "scale": 0.1,
+            "unit": "°C"
+        }
+    ],
+    "framing": {
+        "header": "01 03 04",
+        "frame_length": 9,
+        "crc16": true
+    },
+    "serial": {
+        "baudrate": 9600,
+        "data_bits": 8,
+        "parity": "N",
+        "stop_bits": 1
+    },
+    "read_request": "01 03 00 00 00 02 C4 0B"
+}

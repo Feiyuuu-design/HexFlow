@@ -6,8 +6,11 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox,
     QLineEdit, QPushButton, QFormLayout,
 )
+from hexflow.i18n import QLabel, QComboBox, QLineEdit, QPushButton, QFormLayout, tr
 import numpy as np
 import pyqtgraph as pg
+
+from hexflow.theme import style_graph
 
 
 class PlotPanel(QWidget):
@@ -31,13 +34,14 @@ class PlotPanel(QWidget):
 
         # 区分真实测量点与连接线：连接线不是拟合函数。
         self.mode = QComboBox()
-        self.mode.addItems(["Points + line", "Points", "Line"])
+        self.mode.add_localized_items(["Points + line", "Points", "Line"])
         form.addRow("Display", self.mode)
 
         # 空白表示没有提供不确定度；不自动假设传感器精度。
         self.uncertainty = QLineEdit()
         self.uncertainty.setPlaceholderText("Not set")
         self.apply_button = QPushButton("Apply")
+        self.apply_button.setProperty("role", "primary")
         uncertainty_row = QHBoxLayout()
         uncertainty_row.addWidget(self.uncertainty, 1)
         uncertainty_row.addWidget(self.apply_button)
@@ -52,7 +56,7 @@ class PlotPanel(QWidget):
 
         # 一个图表展示一个物理量，避免不同单位共用纵轴。
         self.graph = pg.PlotWidget(background="#111827")
-        self.graph.setLabel("bottom", "Host reception time", units="s")
+        self.graph.setLabel("bottom", tr("Host reception time"), units="s")
         self.graph.getAxis("bottom").enableAutoSIPrefix(False)
         self.graph.getAxis("left").enableAutoSIPrefix(False)
         self.graph.showGrid(x=True, y=True, alpha=0.25)
@@ -70,12 +74,23 @@ class PlotPanel(QWidget):
         layout.addWidget(self.graph, 1)
 
         self.status = QLabel("Connect a serial device to start plotting.")
+        self.status.setProperty("role", "status")
+        self.status.setWordWrap(True)
         layout.addWidget(self.status)
         self.field_selector.currentIndexChanged.connect(self.change_field)
         self.mode.currentIndexChanged.connect(self.refresh_plot)
         self.apply_button.clicked.connect(self.apply_uncertainty)
         self.uncertainty.returnPressed.connect(self.apply_uncertainty)
         self.set_fields([])
+
+    def set_theme(self, theme):
+        # 重设画笔后刷新已有测量值，不清空历史。
+        style_graph(self.graph, theme)
+        self.line_pen = pg.mkPen(theme.data, width=2)
+        self.curve.setSymbolPen(pg.mkPen(theme.data))
+        self.curve.setSymbolBrush(pg.mkBrush(theme.data))
+        self.error_bars.setData(pen=pg.mkPen(theme.feature, width=1.5))
+        self.refresh_plot()
 
     def set_fields(self, fields):
         """新连接建立后创建新的绘图会话，清除上一设备的配置与数据。"""
@@ -103,7 +118,7 @@ class PlotPanel(QWidget):
         name = self.field_selector.currentText()
         field = self.fields.get(name)
         unit = field.unit if field else ""
-        self.graph.setLabel("left", name or "Reading", units=unit)
+        self.graph.setLabel("left", name or tr("Reading"), units=unit)
         self.uncertainty_label.setText(
             f"± uncertainty ({unit})" if unit else "± uncertainty"
         )
@@ -155,7 +170,7 @@ class PlotPanel(QWidget):
         # 非有限值保留在记录中，但不把 NaN 或无穷当作可绘制测量值。
         finite = np.isfinite(x) & np.isfinite(y)
         display_y = np.where(finite, y, np.nan)
-        mode = self.mode.currentText()
+        mode = self.mode.currentData()
         self.curve.setData(
             x, display_y, connect="finite",
             pen=None if mode == "Points" else self.line_pen,
@@ -183,3 +198,8 @@ class PlotPanel(QWidget):
             f" | {int((~finite).sum())} non-finite"
             " | Host reception time (not device timestamps)"
         )
+
+    def retranslate(self):
+        self.graph.setLabel("bottom", tr("Host reception time"), units="s")
+        if not self.field_selector.currentText():
+            self.graph.setLabel("left", tr("Reading"))

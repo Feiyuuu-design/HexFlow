@@ -1,0 +1,19 @@
+{
+    "name": "Length-field binary demo",
+    "fields": [
+        {"name": "Distance", "byte_offset": 3, "data_type": "uint16", "endian": "little", "unit": "mm"},
+        {"name": "Temperature", "byte_offset": 5, "data_type": "int16", "endian": "big", "scale": 0.1, "unit": "°C"}
+    ],
+    "variable": {
+        "header": "AA 55",
+        "length_offset": 2,
+        "length_size": 1,
+        "endian": "big",
+        "length_adjustment": 5,
+        "min_frame_length": 9,
+        "max_frame_length": 69,
+        "crc16": true,
+        "idle_timeout_ms": 1000
+    },
+    "serial": {"baudrate": 115200, "data_bits": 8, "parity": "N", "stop_bits": 1}
+}

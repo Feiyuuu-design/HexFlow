@@ -1,15 +1,17 @@
 """Snapshot-based fitting workspace; live acquisition remains independent."""
 import numpy as np
 
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Qt
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Qt, QSize
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QGroupBox,
     QLabel, QComboBox, QLineEdit, QPushButton, QSplitter,
 )
+from hexflow.i18n import QFormLayout, QGroupBox, QLabel, QComboBox, QLineEdit, QPushButton, tr
 import pyqtgraph as pg
 
 from hexflow.models import MODELS, fit_model, evaluate_model
 from hexflow.features import model_features
+from hexflow.theme import style_graph
 
 
 # 每种演示数据都带有明确的物理单位，并有一个故意加入的偏离点。
@@ -66,6 +68,12 @@ class FitWorker(QRunnable):
             self.signals.finished.emit(None, f"Fit failed: {error}")
 
 
+class CompactPlotSplitter(QSplitter):
+    # PyQtGraph 默认推荐高度较大；设置更紧凑的初始尺寸以同时查看残差和结果。
+    def sizeHint(self):
+        return QSize(super().sizeHint().width(), 345)
+
+
 class AnalysisPanel(QWidget):
     """分析固定数据快照，提供模型结果、误差范围及残差图。"""
 
@@ -82,6 +90,8 @@ class AnalysisPanel(QWidget):
         self.busy = False
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
 
         # 实时快照与模拟数据使用不同的数据来源；不写回串口记录。
         self.source_group = QGroupBox("Data source")
@@ -109,7 +119,7 @@ class AnalysisPanel(QWidget):
         self.model_selector = QComboBox()
         self._add_models(self.model_selector)
         self.fit_mode = QComboBox()
-        self.fit_mode.addItems(["Auto fit", "Reference model"])
+        self.fit_mode.add_localized_items(["Auto fit", "Reference model"])
         fields.addWidget(self.field_selector, 1)
         fields.addWidget(self.model_selector, 1)
         fields.addWidget(self.fit_mode, 1)
@@ -135,20 +145,21 @@ class AnalysisPanel(QWidget):
         errors.addWidget(QLabel("Threshold ×"))
         errors.addWidget(self.threshold)
         self.fit_button = QPushButton("Fit model")
+        self.fit_button.setProperty("role", "primary")
         errors.addWidget(self.fit_button)
         form.addRow("± uncertainty", errors)
         layout.addWidget(self.config_group)
 
         # 图例放在绘图区外，避免遮住真实采样点。
-        legend = QLabel(
+        self.legend = QLabel(
             '<span style="color:#60a5fa">●</span> Measurements &nbsp;&nbsp;'
             '<span style="color:#10b981">━</span> Model &nbsp;&nbsp;'
             '<span style="color:#ef4444">●</span> Outside uncertainty &nbsp;&nbsp;'
             '<span style="color:#d97706">◆</span> Model features'
         )
-        layout.addWidget(legend)
+        layout.addWidget(self.legend)
         # 主图中同时绘制原始测量值、模型预测曲线、偏离点和物理特征点。
-        splitter = QSplitter(Qt.Orientation.Vertical)
+        splitter = CompactPlotSplitter(Qt.Orientation.Vertical)
         self.graph = pg.PlotWidget(background="#111827")
         self.graph.showGrid(x=True, y=True, alpha=0.22)
         self.samples_curve = self.graph.plot(
@@ -176,9 +187,8 @@ class AnalysisPanel(QWidget):
         # 残差图与主图共享横轴；零线表示预测值与测量值完全一致。
         self.residual_graph = pg.PlotWidget(background="#111827")
         self.residual_graph.showGrid(x=True, y=True, alpha=0.22)
-        self.residual_graph.addItem(pg.InfiniteLine(
-            pos=0, angle=0, pen=pg.mkPen("#94a3b8"),
-        ))
+        self.zero_line = pg.InfiniteLine(pos=0, angle=0, pen=pg.mkPen("#94a3b8"))
+        self.residual_graph.addItem(self.zero_line)
         self.residual_curve = self.residual_graph.plot(
             [], [], pen=None, symbol="o", symbolSize=6, symbolBrush="#60a5fa",
         )
@@ -188,7 +198,7 @@ class AnalysisPanel(QWidget):
         self.residual_graph.setXLink(self.graph)
         self.residual_graph.setMinimumHeight(115)
         splitter.addWidget(self.residual_graph)
-        splitter.setSizes([350, 145])
+        splitter.setSizes([230, 115])
         for graph in (self.graph, self.residual_graph):
             graph.getAxis("left").enableAutoSIPrefix(False)
             graph.getAxis("bottom").enableAutoSIPrefix(False)
@@ -198,6 +208,8 @@ class AnalysisPanel(QWidget):
         self.metrics = QLabel("")
         self.feature_label = QLabel("")
         self.status = QLabel("Ready")
+        self.status.setProperty("role", "status")
+        self.equation.setProperty("role", "section")
         for label in (self.equation, self.metrics, self.feature_label, self.status):
             label.setTextFormat(Qt.TextFormat.PlainText)
             label.setWordWrap(True)
@@ -216,10 +228,31 @@ class AnalysisPanel(QWidget):
         self.change_model()
         self.config_group.setEnabled(False)
 
+    def set_theme(self, theme):
+        # 模型、原始测量、误差和异常点在浅色及深色背景均保持可区分。
+        for graph in (self.graph, self.residual_graph):
+            style_graph(graph, theme)
+        for curve, colour in (
+            (self.samples_curve, theme.data), (self.residual_curve, theme.data),
+            (self.outside_curve, theme.error), (self.residual_outside, theme.error),
+            (self.feature_curve, theme.feature),
+        ):
+            curve.setSymbolBrush(pg.mkBrush(colour))
+            curve.setSymbolPen(pg.mkPen(colour))
+        self.fit_curve.setPen(pg.mkPen(theme.fit, width=2.5))
+        self.error_bars.setData(pen=pg.mkPen(theme.muted))
+        self.zero_line.setPen(pg.mkPen(theme.muted))
+        self.legend.setText(
+            f'<span style="color:{theme.data}">●</span> Measurements &nbsp;&nbsp;'
+            f'<span style="color:{theme.fit}">━</span> Model &nbsp;&nbsp;'
+            f'<span style="color:{theme.error}">●</span> Outside uncertainty &nbsp;&nbsp;'
+            f'<span style="color:{theme.feature}">◆</span> Model features'
+        )
+
     @staticmethod
     def _add_models(combo):
         for key, label in MODEL_LABELS.items():
-            combo.addItem(label, key)
+            combo.add_localized(label, key)
 
     def capture_live(self):
         # 获取当前缓存的独立副本：后续串口接收不会更改分析中的快照。
@@ -249,15 +282,16 @@ class AnalysisPanel(QWidget):
         self.load_snapshot(x, {field: (y, unit, 0.05)},
                            f"Synthetic demo: {MODEL_LABELS[model]}", "Synthetic time", field)
         self.model_selector.setCurrentIndex(self.model_selector.findData(model))
-        self.fit_mode.setCurrentText("Auto fit")
+        self.fit_mode.setCurrentIndex(self.fit_mode.findData("Auto fit"))
         self.change_model()
 
     def load_snapshot(self, x, data, source, time_label, selected):
+        self.time_label = time_label
         self.times = x.copy()
         self.snapshot = data
         self.source_label.setText(f"{source} | {len(x)} samples captured")
         for graph in (self.graph, self.residual_graph):
-            graph.setLabel("bottom", time_label, units="s")
+            graph.setLabel("bottom", tr(time_label), units="s")
         previous = self.field_selector.blockSignals(True)
         self.field_selector.clear()
         self.field_selector.addItems(list(data))
@@ -276,7 +310,7 @@ class AnalysisPanel(QWidget):
         # 非有限样本保留在快照中，但不会进入优化器。
         self.x, self.y = self.times[finite], y[finite]
         self.graph.setLabel("left", name, units=unit)
-        self.residual_graph.setLabel("left", "Residual", units=unit)
+        self.residual_graph.setLabel("left", tr("Residual"), units=unit)
         self.samples_curve.setData(self.x, self.y)
         self.uncertainty.setText("" if error is None else str(error))
         self.update_uncertainty()
@@ -290,7 +324,7 @@ class AnalysisPanel(QWidget):
         # 切换模式或模型时清掉旧参数，避免把 Gaussian 参数误用到指数模型。
         model = self.model_selector.currentData()
         names = ", ".join(MODELS[model].names)
-        reference = self.fit_mode.currentText() == "Reference model"
+        reference = self.fit_mode.currentData() == "Reference model"
         self.params.clear()
         self.params.setEnabled(reference or model not in {"linear", "quadratic"})
         self.params.setPlaceholderText(names if reference else "Optional: " + names)
@@ -348,7 +382,7 @@ class AnalysisPanel(QWidget):
             threshold = float(self.threshold.text())
             if not np.isfinite(threshold) or threshold <= 0:
                 raise ValueError("Threshold must be finite and positive")
-            reference = self.fit_mode.currentText() == "Reference model"
+            reference = self.fit_mode.currentData() == "Reference model"
             text = self.params.text().strip() if self.params.isEnabled() else ""
             params = [float(part.strip()) for part in text.split(",")] if text else None
             if reference and params is None:
@@ -365,7 +399,7 @@ class AnalysisPanel(QWidget):
         self.status.setText("Fitting model…")
         self.worker = FitWorker(
             self.model_selector.currentData(), self.x, self.y, error, threshold,
-            self.fit_mode.currentText(), params, origin,
+            self.fit_mode.currentData(), params, origin,
         )
         self.worker.signals.finished.connect(self.finish_fit)
         QThreadPool.globalInstance().start(self.worker)
@@ -419,10 +453,19 @@ class AnalysisPanel(QWidget):
         )
         self.feature_label.setText(("Features (time in s): " + " | ".join(descriptions))
                                    if descriptions else "No model features")
-        reference = self.fit_mode.currentText() == "Reference model"
+        reference = self.fit_mode.currentData() == "Reference model"
         method = "Reference evaluation; fixed parameters" if reference else "Unweighted fit"
         self.status.setText(
             f"{len(self.x)} snapshot samples | {method} | Marked points retained."
         )
         self.graph.enableAutoRange()
         self.residual_graph.enableAutoRange()
+
+    def retranslate(self):
+        # 只更新轴标签，保留用户参数、快照、拟合结果和坐标范围。
+        if hasattr(self, "time_label"):
+            for graph in (self.graph, self.residual_graph):
+                graph.setLabel("bottom", tr(self.time_label), units="s")
+        field = self.field_selector.currentText()
+        if field in self.snapshot:
+            self.residual_graph.setLabel("left", tr("Residual"), units=self.snapshot[field][1])

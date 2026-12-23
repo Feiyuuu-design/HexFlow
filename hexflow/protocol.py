@@ -11,6 +11,9 @@ from hexflow.parser import (
     FieldSpec, TYPE_FORMATS, ENDIAN_FORMATS, decode_frame, parse_hex,
 )
 from hexflow.checksum import verify_crc16
+from hexflow.variable_protocol import LengthFramingSpec, validate_length_spec, variable_payload
+from hexflow.text_protocol import TextFramingSpec, TextFieldSpec, validate_text_spec, decode_text_frame
+from hexflow.connection_profile import SerialSettings, validate_serial, validate_read_request
 
 
 @dataclass(frozen=True)
@@ -32,8 +35,12 @@ class ProtocolTemplate:
     """同一份模板可用于手动解析和实时串口监听。"""
 
     name: str
-    fields: tuple[FieldSpec, ...]
+    fields: tuple[FieldSpec | TextFieldSpec, ...]
     framing: FramingSpec | None = None
+    serial: SerialSettings | None = None
+    read_request: bytes | None = None
+    text: TextFramingSpec | None = None
+    variable: LengthFramingSpec | None = None
 
 
 def field_width(data_type):
@@ -51,7 +58,15 @@ def validate_template(template):
         raise ValueError("Protocol must contain at least one field")
 
     framing = template.framing
-    payload_length = None
+    if template.variable is not None:
+        if framing is not None or template.text is not None or template.read_request is not None:
+            raise ValueError("Length-field framing cannot be combined with fixed framing, ASCII or Modbus requests")
+        validate_length_spec(template.variable)
+    if template.text is not None:
+        validate_text_spec(template.text)
+        if framing is not None or template.read_request is not None:
+            raise ValueError("ASCII templates cannot include binary framing or Modbus requests")
+    payload_length = template.variable.payload_length if template.variable is not None else None
     if framing is not None:
         if not isinstance(framing.header, bytes) or not framing.header:
             raise ValueError("Frame header cannot be empty")
@@ -63,6 +78,12 @@ def validate_template(template):
         if payload_length < len(framing.header):
             raise ValueError("Frame length is too short for header and CRC")
 
+    # 仅在存在可选配置时验证，老版本 JSON 仍可加载。
+    if template.serial is not None:
+        validate_serial(template.serial)
+    if template.read_request is not None:
+        validate_read_request(template.read_request, framing)
+
     names = set()
     for field in template.fields:
         # 逐项检查数据类型与名称，避免错误配置直到运行时才暴露。
@@ -71,11 +92,22 @@ def validate_template(template):
         if field.name.strip() in names:
             raise ValueError(f"Duplicate field name: {field.name}")
         names.add(field.name.strip())
-        width = field_width(field.data_type)
-        if not isinstance(field.endian, str) or field.endian not in ENDIAN_FORMATS:
-            raise ValueError(f"Unsupported byte order: {field.endian}")
-        if type(field.byte_offset) is not int or field.byte_offset < 0:
-            raise ValueError(f"Field '{field.name}' byte offset must be a nonnegative integer")
+        if template.text is not None:
+            if not isinstance(field, TextFieldSpec):
+                raise ValueError("ASCII templates require text fields")
+            if type(field.column) is not int or not 0 <= field.column < template.text.columns:
+                raise ValueError(f"Field '{field.name}' ASCII column out of range")
+            if field.data_type not in ("int", "float"):
+                raise ValueError("Unsupported ASCII numeric type")
+            width = None
+        else:
+            if not isinstance(field, FieldSpec):
+                raise ValueError("Binary templates require binary fields")
+            width = field_width(field.data_type)
+            if not isinstance(field.endian, str) or field.endian not in ENDIAN_FORMATS:
+                raise ValueError(f"Unsupported byte order: {field.endian}")
+            if type(field.byte_offset) is not int or field.byte_offset < 0:
+                raise ValueError(f"Field '{field.name}' byte offset must be a nonnegative integer")
         for value, label in [(field.scale, "scale"), (field.value_offset, "value offset")]:
             if type(value) not in (int, float):
                 raise ValueError(f"Field '{field.name}' {label} must be numeric")
@@ -98,8 +130,15 @@ def load_template(path):
         config = json.load(file)
     if not isinstance(config, dict) or not isinstance(config.get("fields"), list):
         raise ValueError("Protocol must contain a fields list")
+    text = None
+    if "text" in config:
+        raw = config["text"]
+        if not isinstance(raw, dict) or not {"separator", "line_ending", "columns"} <= raw.keys() or raw.keys() - {"separator", "line_ending", "columns", "prefix"}:
+            raise ValueError("text requires separator, line_ending and columns; optional prefix")
+        text = TextFramingSpec(**raw)
+    field_class = TextFieldSpec if text is not None else FieldSpec
     try:
-        fields = tuple(FieldSpec(**field) for field in config["fields"])
+        fields = tuple(field_class(**field) for field in config["fields"])
     except TypeError as error:
         raise ValueError(f"Invalid field configuration: {error}") from error
 
@@ -117,14 +156,38 @@ def load_template(path):
         framing = FramingSpec(
             parse_hex(raw["header"]), raw["frame_length"], raw.get("crc16", False)
         )
-    template = ProtocolTemplate(config.get("name", path.stem), fields, framing)
+    variable = None
+    if "variable" in config:
+        raw = config["variable"]
+        required = {"header", "length_offset", "length_size", "endian", "length_adjustment", "min_frame_length", "max_frame_length"}
+        if not isinstance(raw, dict) or not required <= raw.keys() or raw.keys() - (required | {"crc16", "idle_timeout_ms"}):
+            raise ValueError("Invalid variable framing keys")
+        if not isinstance(raw["header"], str):
+            raise ValueError("Frame header must be HEX text")
+        variable = LengthFramingSpec(**{**raw, "header": parse_hex(raw["header"])})
+    serial_settings, read_request = None, None
+    if "serial" in config:
+        raw = config["serial"]
+        if not isinstance(raw, dict) or set(raw) != {"baudrate", "data_bits", "parity", "stop_bits"}:
+            raise ValueError("serial must contain baudrate, data_bits, parity and stop_bits")
+        serial_settings = SerialSettings(**raw)
+    if "read_request" in config:
+        if not isinstance(config["read_request"], str):
+            raise ValueError("read_request must be HEX text")
+        read_request = parse_hex(config["read_request"])
+    template = ProtocolTemplate(config.get("name", path.stem), fields, framing, serial_settings, read_request, text, variable)
     validate_template(template)
     return template
 
 
 def load_fields(path: str) -> list[FieldSpec]:
     # 保持已有 CLI、GUI 和测试使用的接口。
-    return list(load_template(path).fields)
+    template = load_template(path)
+    if template.text is not None:
+        raise ValueError("ASCII templates require the desktop decoder")
+    if template.variable is not None:
+        raise ValueError("Length-field templates require the desktop decoder")
+    return list(template.fields)
 
 
 def save_template(path, template):
@@ -134,12 +197,20 @@ def save_template(path, template):
         "name": template.name,
         "fields": [asdict(field) for field in template.fields],
     }
+    if template.text is not None:
+        config["text"] = asdict(template.text)
+    if template.variable is not None:
+        config["variable"] = {**asdict(template.variable), "header": template.variable.header.hex(" ").upper()}
     if template.framing is not None:
         config["framing"] = {
             "header": template.framing.header.hex(" ").upper(),
             "frame_length": template.framing.frame_length,
             "crc16": template.framing.crc16,
         }
+    if template.serial is not None:
+        config["serial"] = asdict(template.serial)
+    if template.read_request is not None:
+        config["read_request"] = template.read_request.hex(" ").upper()
     content = json.dumps(config, indent=4, ensure_ascii=False, allow_nan=False) + "\n"
     path = Path(path)
     temporary = None
@@ -156,9 +227,24 @@ def save_template(path, template):
             os.unlink(temporary)
 
 
+def decode_variable_fields(payload, fields):
+    # 拒绝溢出和 NaN/Inf，避免异常测量进入图表和 CSV。
+    try:
+        values = decode_frame(payload, fields)
+        if not all(math.isfinite(value) for value in values.values()):
+            raise ValueError("Non-finite binary measurement")
+    except OverflowError as error:
+        raise ValueError("Binary measurement exceeds numeric range") from error
+    return values
+
+
 def decode_template_frame(frame, template):
     """验证完整线帧并复用通用解析引擎，不复制字段解析逻辑。"""
     validate_template(template)
+    if template.text is not None:
+        return decode_text_frame(frame, template.text, template.fields)
+    if template.variable is not None:
+        return decode_variable_fields(variable_payload(frame, template.variable), template.fields)
     framing = template.framing
     if framing is not None:
         if len(frame) != framing.frame_length:

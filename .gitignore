@@ -4,3 +4,11 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 .env
+
+# 本地打包及隔离构建环境
+.build-venv/
+build/
+dist/
+
+# 可选离线 AI 资源（数 GB，不进入 Git）
+ai_runtime/

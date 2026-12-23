@@ -1,0 +1,15 @@
+{
+    "name": "ASCII laboratory demo",
+    "text": {
+        "separator": ",",
+        "line_ending": "CRLF",
+        "columns": 3,
+        "prefix": "MEAS:"
+    },
+    "fields": [
+        {"name": "Temperature", "column": 0, "data_type": "float", "unit": "°C"},
+        {"name": "Humidity", "column": 1, "data_type": "float", "unit": "%"},
+        {"name": "Voltage", "column": 2, "data_type": "float", "unit": "V"}
+    ],
+    "serial": {"baudrate": 9600, "data_bits": 8, "parity": "N", "stop_bits": 1}
+}

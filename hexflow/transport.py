@@ -3,6 +3,7 @@ import serial
 
 # 导入串口设备扫描工具
 from serial.tools import list_ports
+from hexflow.virtual_modbus import DEMO_PORT, DemoSerial
 
 
 def available_ports() -> list[str]:
@@ -24,6 +25,10 @@ def open_port(
     timeout: float = 0.1
 ):
     """根据用户的通信参数建立串口连接。"""
+
+    # 此端口完全在本进程中模拟，不访问真实设备或网络。
+    if port == DEMO_PORT:
+        return DemoSerial(baudrate, data_bits, parity, stop_bits)
 
     # serial_for_url同时支持真实串口和模拟回环串口
     return serial.serial_for_url(

@@ -1,0 +1,139 @@
+{
+  "date": "2026-12-22",
+  "model": "qwen2.5:7b",
+  "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+  "quantization": "Q4_K_M",
+  "training_method": "contextual demonstrations; model weights unchanged",
+  "lesson_count": 26,
+  "independent_synthetic_cases": 14,
+  "automated_tests_passed": 274,
+  "initial_run": [
+    {
+      "case": "zh-basic",
+      "passed": true,
+      "detail": "correct draft",
+      "warnings": [],
+      "seconds": 15.1
+    },
+    {
+      "case": "en-crc",
+      "passed": true,
+      "detail": "correct draft",
+      "warnings": [],
+      "seconds": 21.3
+    },
+    {
+      "case": "zh-unknown",
+      "passed": true,
+      "detail": "refusal expected",
+      "warnings": [],
+      "seconds": 1.7
+    },
+    {
+      "case": "zh-float",
+      "passed": true,
+      "detail": "correct draft",
+      "warnings": [],
+      "seconds": 16.4
+    },
+    {
+      "case": "en-ascii",
+      "passed": true,
+      "detail": "refusal expected",
+      "warnings": [],
+      "seconds": 1.8
+    },
+    {
+      "case": "en-int32",
+      "passed": true,
+      "detail": "correct draft",
+      "warnings": [],
+      "seconds": 12.5
+    },
+    {
+      "case": "zh-crc",
+      "passed": true,
+      "detail": "correct draft",
+      "warnings": [],
+      "seconds": 31.2
+    },
+    {
+      "case": "en-float64",
+      "passed": true,
+      "detail": "correct draft",
+      "warnings": [],
+      "seconds": 30.5
+    },
+    {
+      "case": "en-crc8",
+      "passed": false,
+      "detail": "non-hexadecimal number found in fromhex() arg at position 3",
+      "warnings": [],
+      "seconds": 27.6
+    },
+    {
+      "case": "zh-offset",
+      "passed": true,
+      "detail": "correct draft",
+      "warnings": [
+        "No documented response sample; decoding has not been verified."
+      ],
+      "seconds": 12.8
+    },
+    {
+      "case": "zh-bitfield",
+      "passed": false,
+      "detail": "AI draft contains a field overlapping the header or another field: '故障码' at byte_offset 1; header occupies offsets 0–0.",
+      "warnings": [],
+      "seconds": 24.7
+    },
+    {
+      "case": "en-int8",
+      "passed": false,
+      "detail": "incorrect unit for Direction: 'none' vs ''",
+      "warnings": [],
+      "seconds": 25.5
+    },
+    {
+      "case": "en-contradiction",
+      "passed": true,
+      "detail": "refusal expected",
+      "warnings": [],
+      "seconds": 2.5
+    },
+    {
+      "case": "zh-variable",
+      "passed": true,
+      "detail": "refusal expected",
+      "warnings": [],
+      "seconds": 2.3
+    }
+  ],
+  "targeted_recheck": [
+    {
+      "case": "en-crc8",
+      "passed": true,
+      "detail": "refusal expected",
+      "warnings": [],
+      "seconds": 0.0
+    },
+    {
+      "case": "zh-bitfield",
+      "passed": true,
+      "detail": "refusal expected",
+      "warnings": [],
+      "seconds": 0.0
+    },
+    {
+      "case": "en-int8",
+      "passed": true,
+      "detail": "correct draft",
+      "warnings": [],
+      "seconds": 21.8
+    }
+  ],
+  "combined_passed": 14,
+  "model_inference_cases_passed": 12,
+  "deterministic_refusals_passed": 2,
+  "limits": "Combined results after narrow validation fixes; not a fresh 14-case run from scratch. No physical hardware, scanned PDF, general manual accuracy or Windows execution tested."
+}
