@@ -57,7 +57,7 @@ def verify_desktop(window, default_protocol: Path):
     window.manual.decode()
     require(window.manual.results.item(0, 1).text() == "48.6", "Bundled sensor template failed")
     require(window.manual.results.item(1, 1).text() == "-9.7", "Bundled signed temperature failed")
-    # 真实打包的 Qt PDF 模块必须能提取通信手册文本；不需要 AI 模型。
+    # 真实打包的 PDF 文本解析模块必须能提取通信手册文本；不需要 AI 模型。
     from hexflow.import_dialog import read_manual
     with TemporaryDirectory(prefix="hexflow-pdf-smoke-") as directory:
         pdf_path = Path(directory) / "demo.pdf"

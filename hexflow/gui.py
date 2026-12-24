@@ -329,6 +329,11 @@ class HexFlowWindow(QWidget):
         visit = QPushButton("Visit Feiyuuu Studio")
         visit.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://feiyuuu-studio.pages.dev/#support")))
         layout.addWidget(visit)
+        notices = Path(__file__).resolve().parents[1] / "third-party"
+        if notices.is_dir():
+            licenses = QPushButton(tr("Third-party licenses"))
+            licenses.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(notices))))
+            layout.addWidget(licenses)
         close = QPushButton("Close")
         close.clicked.connect(dialog.accept)
         layout.addWidget(close)

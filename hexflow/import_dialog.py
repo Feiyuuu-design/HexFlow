@@ -1,9 +1,11 @@
 """Qt import dialog: extract local PDF text, run Ollama, review a JSON draft."""
+from io import BytesIO
 from pathlib import Path
 
-from PySide6.QtCore import QBuffer, QIODevice, QObject, QRunnable, QThreadPool, Signal, Slot, Qt, QUrl
+from pypdf import PdfReader
+
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtPdf import QPdfDocument
 from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QSplitter
 
 from hexflow.i18n import QLabel, QPushButton, QPlainTextEdit, QComboBox, QFileDialog, QCheckBox, tr
@@ -24,35 +26,33 @@ def read_manual(path):
         return path.read_text(encoding="utf-8-sig")
     if path.suffix.lower() != ".pdf":
         raise ValueError("Choose a text PDF or UTF-8 TXT/MD document.")
-    # Read bounded PDF bytes into memory so Qt does not retain a file handle
-    # on Windows. Keep the buffer alive until the document is closed.
+    # Parse a bounded in-memory copy rather than leaving the original file
+    # open on Windows. pypdf extracts the text layer without Qt PDF/PDFium.
     with path.open("rb") as stream:
         data = stream.read(MAX_FILE_BYTES + 1)
     if len(data) > MAX_FILE_BYTES:
         raise ValueError("File exceeds 15 MB. Open only the relevant protocol pages.")
-    buffer = QBuffer()
-    buffer.setData(data)
-    if not buffer.open(QIODevice.OpenModeFlag.ReadOnly):
-        raise ValueError("PDF could not be opened. Export an unlocked text PDF.")
-    document = QPdfDocument(None)
     try:
-        document.load(buffer)
-        if document.error() != QPdfDocument.Error.None_ or document.status() != QPdfDocument.Status.Ready:
-            raise ValueError("PDF could not be opened. Export an unlocked text PDF.")
-        if not 1 <= document.pageCount() <= MAX_PAGES:
-            raise ValueError("PDF exceeds 80 pages or contains no readable pages.")
-        parts = []
-        has_text = False
-        for page in range(document.pageCount()):
-            value = document.getAllText(page).text().strip()
+        reader = PdfReader(BytesIO(data), strict=False)
+        if reader.is_encrypted:
+            raise ValueError("Encrypted PDF")
+        pages = len(reader.pages)
+    except Exception as error:
+        raise ValueError("PDF could not be opened. Export an unlocked text PDF.") from error
+    if not 1 <= pages <= MAX_PAGES:
+        raise ValueError("PDF exceeds 80 pages or contains no readable pages.")
+    parts = []
+    has_text = False
+    try:
+        for index, page in enumerate(reader.pages, start=1):
+            value = (page.extract_text() or "").strip()
             has_text |= bool(value)
-            parts.append(f"[Page {page + 1}]\n" + (value or "[No extractable text on this page]"))
-        if not has_text:
-            raise ValueError("This PDF has no text layer. OCR it first or paste the communication protocol.")
-        return "\n\n".join(parts)
-    finally:
-        document.close()
-        buffer.close()
+            parts.append(f"[Page {index}]\n" + (value or "[No extractable text on this page]"))
+    except Exception as error:
+        raise ValueError("PDF could not be opened. Export an unlocked text PDF.") from error
+    if not has_text:
+        raise ValueError("This PDF has no text layer. OCR it first or paste the communication protocol.")
+    return "\n\n".join(parts)
 
 
 class ImportSignals(QObject):

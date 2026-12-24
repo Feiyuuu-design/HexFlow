@@ -176,3 +176,25 @@ def test_pdf_and_draft_editor(tmp_path):
     finally:
         dialog.close()
         editor.close()
+
+
+def test_pdf_rejects_encrypted_and_too_many_pages(tmp_path):
+    pytest.importorskip("PySide6")
+    pytest.importorskip("pyqtgraph")
+    from pypdf import PdfWriter
+    from hexflow.import_dialog import read_manual, MAX_PAGES
+    path = tmp_path / "encrypted.pdf"
+    writer = PdfWriter()
+    writer.add_blank_page(width=144, height=144)
+    writer.encrypt("test-password")
+    writer.write(path)
+    with pytest.raises(ValueError, match="PDF could not be opened"):
+        read_manual(path)
+    path.unlink()
+    writer = PdfWriter()
+    for _ in range(MAX_PAGES + 1):
+        writer.add_blank_page(width=144, height=144)
+    writer.write(path)
+    with pytest.raises(ValueError, match="exceeds 80 pages"):
+        read_manual(path)
+    path.unlink()
