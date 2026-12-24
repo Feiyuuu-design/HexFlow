@@ -52,6 +52,8 @@ def main():
     exe = ROOT / "dist" / "HexFlow" / "HexFlow.exe"
     if not exe.is_file():
         raise RuntimeError("Windows executable not produced")
+    from build_tools.release_inventory import assert_no_excluded_native_components
+    assert_no_excluded_native_components(exe.parent)
     print(f"Built {exe}")
 
 if __name__ == "__main__":

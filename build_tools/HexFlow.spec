@@ -26,19 +26,16 @@ a = Analysis(
 # PDF text is now extracted by pypdf: also remove the unused Qt PDF plugin.
 # Match the destination AND source path so framework resources/symlinks and
 # platform-specific library/plug-in names are filtered together.
-def _keep_entry(entry):
-    return not any(token in str(value).casefold() for value in entry[:2]
-                   for token in ("virtualkeyboard", "qtpdf", "libqpdf", "qpdf.dll", "pdfium"))
+sys.path.insert(0, str(root / "build_tools"))
+from release_inventory import keep_packaged_entry, build_inventory
 
-a.binaries = [entry for entry in a.binaries if _keep_entry(entry)]
-a.datas = [entry for entry in a.datas if _keep_entry(entry)]
+a.binaries = [entry for entry in a.binaries if keep_packaged_entry(entry)]
+a.datas = [entry for entry in a.datas if keep_packaged_entry(entry)]
 # Avoid silently redistributing GNU readline pulled through optional CLI tooling.
 # The graph exclusion lets PyInstaller drop its native dependencies at collection time.
 if any("readline" in str(value).casefold() for e in a.binaries for value in e[:2]):
     raise RuntimeError("Unexpected readline binary in desktop bundle")
 # Attach the build-specific inventory before the platform bundle is signed.
-sys.path.insert(0, str(root / "build_tools"))
-from release_inventory import build_inventory
 inventory = build_inventory(root, a.pure, a.binaries)
 for file in sorted(inventory.rglob("*")):
     if file.is_file():

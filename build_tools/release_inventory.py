@@ -16,6 +16,30 @@ REQUIRED_DISTRIBUTIONS = (
 )
 
 
+# Qt on Windows uses Qt6Pdf.dll, not QtPdf.framework or libQt6Pdf.so.
+# The module is unused: PDF parsing uses pypdf, not Qt/PDFium.
+EXCLUDED_NATIVE_TOKENS = (
+    "virtualkeyboard", "qtpdf", "qt6pdf", "libqpdf", "qpdf.dll", "pdfium",
+)
+
+
+def keep_packaged_entry(entry):
+    """Exclude unused native Qt/PDF components by source and destination path."""
+    return not any(token in str(value).casefold() for value in entry[:2]
+                   for token in EXCLUDED_NATIVE_TOKENS)
+
+
+def assert_no_excluded_native_components(dist):
+    """Fail release packaging if an excluded component still reaches the output."""
+    for path in Path(dist).rglob("*"):
+        relative = path.relative_to(dist).as_posix()
+        # Third-party notices may legitimately mention excluded optional modules.
+        if "/third-party/" in f"/{relative.lower()}/":
+            continue
+        if not keep_packaged_entry((relative,)):
+            raise RuntimeError(f"Unexpected excluded component in distribution: {relative}")
+
+
 def license_path(path):
     """Recognise notice files while excluding Python modules and unsafe RECORD paths."""
     path = PurePosixPath(str(path).replace("\\", "/"))

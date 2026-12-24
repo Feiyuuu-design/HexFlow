@@ -37,3 +37,29 @@ def test_versioned_source_notice_archive():
         for member in ("Qt/qtbase/LICENSES/LGPL-3.0-only.txt", "Qt/qtbase/LICENSES/GPL-3.0-only.txt",
                        "PySide6/LICENSES/LGPL-3.0-only.txt", "pyserial/LICENSE.txt"):
             assert len(archive.read(member)) > 100
+
+
+def test_packaging_filter_excludes_windows_qt6pdf_and_keeps_pypdf():
+    from release_inventory import keep_packaged_entry
+    for name in ("PySide6/Qt6Pdf.dll", "PySide6/QtPdf.framework/QtPdf",
+                 "PySide6/libQt6Pdf.so.6", "plugins/imageformats/qpdf.dll",
+                 "Qt6VirtualKeyboard.dll", "pdfium.dll"):
+        assert not keep_packaged_entry((name, "source", "BINARY"))
+        assert not keep_packaged_entry(("destination", name.upper(), "BINARY"))
+    assert keep_packaged_entry(("PySide6/Qt6Gui.dll", "source", "BINARY"))
+    assert keep_packaged_entry(("pypdf/__init__.py", "source", "DATA"))
+
+
+def test_completed_windows_distribution_rejects_excluded_dll(tmp_path):
+    import pytest
+    from release_inventory import assert_no_excluded_native_components
+    native = tmp_path / "_internal" / "PySide6"
+    native.mkdir(parents=True)
+    (native / "Qt6Gui.dll").touch()
+    notices = tmp_path / "_internal" / "third-party" / "Qt6Pdf"
+    notices.mkdir(parents=True)
+    (notices / "LICENSE.txt").touch()
+    assert_no_excluded_native_components(tmp_path)
+    (native / "Qt6Pdf.dll").touch()
+    with pytest.raises(RuntimeError, match="Qt6Pdf"):
+        assert_no_excluded_native_components(tmp_path)
