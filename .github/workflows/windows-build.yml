@@ -52,22 +52,34 @@ jobs:
         run: python -m pytest -q
       - name: Build portable desktop application
         run: python build_tools/build_windows.py
-      - name: Verify the packaged executable
+      - name: Verify the packaged executable using system libraries only
         shell: pwsh
         run: |
           # 必须检查 EXE 自检退出码，不能仅凭打包成功就发布。
-          $process = Start-Process -FilePath ".\dist\HexFlow\HexFlow.exe" -ArgumentList "--no-splash", "--self-test" -PassThru -Wait
+          # Do not accidentally load runtime DLLs from the setup-python or build-tool PATH.
+          $ErrorActionPreference = 'Stop'
+          foreach ($dll in @('msvcp140.dll','msvcp140_1.dll','msvcp140_2.dll','vcruntime140.dll','vcruntime140_1.dll','ucrtbase.dll')) {
+            $file = Join-Path "$env:SystemRoot\System32" $dll
+            if (!(Test-Path $file)) { throw "Missing system runtime: $dll" }
+            Write-Host "$dll version $((Get-Item $file).VersionInfo.FileVersion)"
+          }
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Remove-Item Env:PYTHONPATH -ErrorAction SilentlyContinue
+          Remove-Item Env:PYTHONHOME -ErrorAction SilentlyContinue
+          $process = Start-Process -WorkingDirectory "$env:RUNNER_TEMP" -FilePath (Resolve-Path ".\dist\HexFlow\HexFlow.exe") -ArgumentList "--no-splash", "--self-test" -PassThru -Wait
           if ($process.ExitCode -ne 0) { throw "Packaged self-test failed: $($process.ExitCode)" }
+      - name: Recheck runtime exclusion after self-test
+        run: python -c "from build_tools.windows_system_runtime import assert_no_runtime; assert_no_runtime('dist/HexFlow')"
       - name: Create portable ZIP and SHA256
         shell: pwsh
         run: |
-          Compress-Archive -Path "dist\HexFlow" -DestinationPath "HexFlow-Windows-x64.zip"
-          (Get-FileHash "HexFlow-Windows-x64.zip" -Algorithm SHA256).Hash | Out-File -Encoding ascii SHA256.txt
+          Compress-Archive -Path "dist\HexFlow" -DestinationPath "HexFlow-Windows-x64-system-runtime.zip"
+          (Get-FileHash "HexFlow-Windows-x64-system-runtime.zip" -Algorithm SHA256).Hash | Out-File -Encoding ascii SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: HexFlow-Windows-x64
+          name: HexFlow-Windows-x64-system-runtime
           path: |
-            HexFlow-Windows-x64.zip
+            HexFlow-Windows-x64-system-runtime.zip
             SHA256.txt
           if-no-files-found: error
           retention-days: 3
@@ -95,14 +107,26 @@ jobs:
         run: python build_tools/build_windows.py
       - name: Download, hash-check and bundle AI assets
         run: python build_tools/install_offline_ai_windows.py dist/HexFlow
-      - name: Verify actual bundled AI through the GUI
+      - name: Verify actual bundled AI through the GUI using system libraries only
         shell: pwsh
         run: |
-          $process = Start-Process -FilePath ".\dist\HexFlow\HexFlow.exe" -ArgumentList "--no-splash", "--self-test-offline-ai" -PassThru -Wait
+          # Do not accidentally load runtime DLLs from the setup-python or build-tool PATH.
+          $ErrorActionPreference = 'Stop'
+          foreach ($dll in @('msvcp140.dll','msvcp140_1.dll','msvcp140_2.dll','vcruntime140.dll','vcruntime140_1.dll','ucrtbase.dll')) {
+            $file = Join-Path "$env:SystemRoot\System32" $dll
+            if (!(Test-Path $file)) { throw "Missing system runtime: $dll" }
+            Write-Host "$dll version $((Get-Item $file).VersionInfo.FileVersion)"
+          }
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Remove-Item Env:PYTHONPATH -ErrorAction SilentlyContinue
+          Remove-Item Env:PYTHONHOME -ErrorAction SilentlyContinue
+          $process = Start-Process -WorkingDirectory "$env:RUNNER_TEMP" -FilePath (Resolve-Path ".\dist\HexFlow\HexFlow.exe") -ArgumentList "--no-splash", "--self-test-offline-ai" -PassThru -Wait
           if ($process.ExitCode -ne 0) { throw "Offline AI executable self-test failed: $($process.ExitCode)" }
+      - name: Recheck full AI runtime exclusion after self-test
+        run: python -c "from build_tools.windows_system_runtime import assert_no_runtime; assert_no_runtime('dist/HexFlow')"
       - name: Verify ZIP64 and split release package
         if: inputs.draft_release_tag != ''
-        run: python build_tools/split_release_archive.py HexFlow-Windows-x64-offline.zip offline-release-parts --windows-app dist/HexFlow
+        run: python build_tools/split_release_archive.py HexFlow-Windows-x64-system-runtime-offline.zip offline-release-parts --windows-app dist/HexFlow
       - name: Upload only to an explicitly selected existing draft release
         if: inputs.draft_release_tag != ''
         shell: pwsh
@@ -112,6 +136,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           if ($env:DRAFT_TAG -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+[A-Za-z0-9.-]*$') { throw "Invalid release tag" }
+          if ($env:DRAFT_TAG -notlike '*system-runtime*') { throw "Select a separate system-runtime staging draft" }
           $release = gh release view $env:DRAFT_TAG --json isDraft | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0 -or $release.isDraft -ne $true) { throw "The selected release must exist and be a draft" }
           $files = @(Get-ChildItem offline-release-parts -File | ForEach-Object FullName)

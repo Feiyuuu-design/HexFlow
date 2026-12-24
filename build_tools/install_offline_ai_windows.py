@@ -1,7 +1,8 @@
 """Build-time only: add the pinned Windows x64 CPU runtime and Qwen weights.
 
 Run on a native Windows build machine. The resulting portable application is
-self-contained, and its basic functions work even without starting the model.
+bundles the model and requires the system-installed Microsoft VC++ runtime.
+Basic functions work even without starting the model.
 """
 import argparse
 import hashlib
@@ -158,6 +159,8 @@ def install(app):
             "model_sha256": MODEL_SHA256, "model_bytes": MODEL_BYTES,
         }, indent=2) + "\n", encoding="utf-8")
         staged.rename(target)
+    from build_tools.windows_system_runtime import prepare
+    prepare(app)
     print(f"Prepared verified offline Windows assets: {target}")
 
 

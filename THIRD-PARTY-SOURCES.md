@@ -34,3 +34,24 @@ The source delivery should include applicable build scripts, patches and install
 The local Mac build inventory recorded `xz` 5.6.4 (Conda build h80987f9_1), but only `liblzma.5.dylib` is packaged, not the xz command-line utilities or GPL scripts. The installed upstream `COPYING` explains that liblzma itself uses 0BSD. The notice is included in the native dependency inventory. The full package's combined license expression should not be interpreted as licensing every individual binary under GPL. Review the actual collected components of each final platform build, not just the package names.
 
 Official license information: https://www.qt.io/development/open-source-lgpl-obligations ; https://doc.qt.io/qtforpython-6/licenses.html .
+
+## Windows system-runtime edition (review candidate)
+
+The Windows packaging script excludes separately collected Microsoft VC++ /
+Universal CRT DLLs. It requires the current Microsoft VC++ x64
+Redistributable installed directly from Microsoft, and Windows 10/11's
+system UCRT. It adjusts only validated import-table names in affected
+unsigned NumPy binaries from the wheel-private hashed MSVCP filename
+to the canonical system DLL name. No Microsoft binary is modified.
+The original NumPy wheel licenses remain with the application. The
+packaged `WINDOWS-SYSTEM-RUNTIME.json` records each excluded file, exact
+changed import, and original/modified hashes; the packaging script
+reproduces the transformation from the upstream wheel. The modification
+does not alter NumPy's numerical computations. The packaged app and actual
+AI inference must pass native Windows verification using the system
+runtime, with build-tool directories removed from PATH. These changes
+address separate runtime redistribution only, not every downstream
+linked-code or corresponding-source requirement.
+
+Microsoft official runtime:
+https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist

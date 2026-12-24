@@ -54,6 +54,8 @@ def main():
         raise RuntimeError("Windows executable not produced")
     from build_tools.release_inventory import assert_no_excluded_native_components
     assert_no_excluded_native_components(exe.parent)
+    from build_tools.windows_system_runtime import prepare
+    prepare(exe.parent)
     print(f"Built {exe}")
 
 if __name__ == "__main__":
