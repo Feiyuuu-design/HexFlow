@@ -168,6 +168,6 @@ def build_inventory(root, pure, binaries):
         ],
     }
     (output / "BUILD-INVENTORY.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    for name in ("COPYRIGHT.md", "THIRD-PARTY-REVIEW.md"):
+    for name in ("COPYRIGHT.md", "THIRD-PARTY-REVIEW.md", "THIRD-PARTY-SOURCES.md"):
         shutil.copyfile(root / name, output / name)
     return output

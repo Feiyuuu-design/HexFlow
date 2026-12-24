@@ -52,11 +52,33 @@ def ellipse(painter, x, y, w, h, colour):
     painter.drawEllipse(QRectF(x, y, w, h))
 
 
+def draw_fin(painter, x, y, flap, *, near):
+    """A single flying-fish fin contour, mirrored in perspective."""
+    painter.save()
+    painter.translate(x, y)
+    painter.rotate(flap)
+    # The far fin is very slightly foreshortened.
+    painter.scale(1.03 if near else 0.92, -0.84 if near else 0.90)
+    shape(painter, (0, 0), [
+        (-18, -2, -37, -20, -44, -42),
+        (-51, -63, -53, -85, -45, -89),
+        (-37, -93, -13, -79, 6, -57),
+        (23, -38, 29, -18, 17, -6),
+        (13, -2, 6, 0, 0, 0),
+    ], "#7DE7DC" if near else "#70E3E1")
+    line(painter, [(-39, -72), (-20, -46), (0, -20)],
+         "#3DB3AF" if near else "#3BAFB7", 2.6)
+    painter.restore()
+
+
 def draw_fish(painter, rect, flap=0):
     """Yuuu：有一对舒展的飞鱼鳍、圆眼睛和珊瑚色小脸。"""
     painter.save()
-    painter.translate(rect.left(), rect.top())
-    painter.scale(rect.width() / 200, rect.height() / 200)
+    # Fit uniformly inside the destination; a non-square box must not
+    # stretch the mascot or make one of its fins appear longer.
+    side = min(rect.width(), rect.height())
+    painter.translate(rect.center().x() - side / 2, rect.center().y() - side / 2)
+    painter.scale(side / 200, side / 200)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
     # 尾鳍在鱼身后侧；轮廓上翘，表现正在游动。
@@ -65,17 +87,8 @@ def draw_fish(painter, rect, flap=0):
         (13, 132, 10, 155, 23, 159), (40, 156, 53, 141, 71, 126),
     ], "#25B7B5")
 
-    # 后翅膀：同一形状围绕鱼背上下微动，不改变主体比例。
-    painter.save()
-    painter.translate(79, 96)
-    painter.rotate(-flap * 0.65)
-    painter.translate(-79, -96)
-    shape(painter, (88, 108), [
-        (55, 90, 43, 52, 54, 16), (64, 1, 103, 34, 124, 76),
-        (127, 91, 112, 108, 88, 108),
-    ], "#70E3E1")
-    line(painter, [(65, 31), (81, 62), (99, 84)], "#3BAFB7", 2.6)
-    painter.restore()
+    # Far and near fins share the same vector silhouette.
+    draw_fin(painter, 98, 103, -flap * 0.65, near=False)
 
     # 鱼身为青绿色，上部圆润、腹部为暖白色。
     shape(painter, (51, 119), [
@@ -94,17 +107,8 @@ def draw_fish(painter, rect, flap=0):
         (138, 165, 82, 163, 51, 119),
     ]))
 
-    # 前翅膀展开，像纸飞机，也像飞鱼的胸鳍。
-    painter.save()
-    painter.translate(95, 120)
-    painter.rotate(flap)
-    painter.translate(-95, -120)
-    shape(painter, (98, 113), [
-        (76, 113, 47, 100, 33, 104), (29, 124, 57, 160, 82, 180),
-        (101, 179, 114, 133, 98, 113),
-    ], "#7DE7DC")
-    line(painter, [(49, 118), (68, 142), (83, 159)], "#3DB3AF", 2.6)
-    painter.restore()
+    # The near fin is rotated around its attachment point to show depth.
+    draw_fin(painter, 95, 115, -6 + flap, near=True)
 
     # 眼睛、小高光和微笑使吉祥物在小尺寸下也容易识别。
     ellipse(painter, 137, 96, 15, 20, INK)

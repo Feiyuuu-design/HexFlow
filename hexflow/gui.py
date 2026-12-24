@@ -329,6 +329,9 @@ class HexFlowWindow(QWidget):
         visit = QPushButton("Visit Feiyuuu Studio")
         visit.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://feiyuuu-studio.pages.dev/#support")))
         layout.addWidget(visit)
+        attribution = QLabel(tr("Includes Qt and PySide6 under LGPLv3. Third-party rights and source information are included with the release."))
+        attribution.setWordWrap(True)
+        layout.addWidget(attribution)
         notices = Path(__file__).resolve().parents[1] / "third-party"
         if notices.is_dir():
             licenses = QPushButton(tr("Third-party licenses"))

@@ -5,10 +5,11 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QRectF
 from PySide6.QtTest import QSignalSpy, QTest
+from PySide6.QtGui import QImage, QPainter
 from PySide6.QtWidgets import QApplication, QWidget
-from hexflow.brand import StartupSplash, brand_icon, brand_pixmap
+from hexflow.brand import StartupSplash, brand_icon, brand_pixmap, draw_fish
 
 
 @pytest.fixture
@@ -61,3 +62,20 @@ def test_startup_can_skip(app, key):
         assert not splash.timer.isActive()
     finally:
         splash.hide()
+
+
+@pytest.mark.parametrize("width,height", [(400, 200), (200, 400)])
+def test_mascot_retains_proportions_in_a_nonsquare_area(app, width, height):
+    def render(w, h):
+        image = QImage(w, h, QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(image)
+        draw_fish(painter, QRectF(0, 0, w, h))
+        painter.end()
+        return image
+
+    result = render(width, height)
+    x, y = (width - 200) // 2, (height - 200) // 2
+    # The square interior is pixel-for-pixel identical; excess space is transparent.
+    assert result.copy(x, y, 200, 200) == render(200, 200)
+    assert result.pixelColor(0, 0).alpha() == 0

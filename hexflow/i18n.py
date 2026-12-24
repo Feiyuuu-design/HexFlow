@@ -149,6 +149,7 @@ TEXT = {
     "The current template has unsaved changes. Discard them?": "当前模板存在未保存的更改。确定丢弃吗？",
     "Replace template?": "替换模板？", "About / Support": "关于 / 支持作者",
     "Third-party licenses": "第三方许可证",
+    "Includes Qt and PySide6 under LGPLv3. Third-party rights and source information are included with the release.": "包含采用 LGPLv3 许可的 Qt 与 PySide6。发行包附有第三方权利与源码信息。",
     "Made by Feiyuuu": "作者 Feiyuuu", "Buy Feiyuuu a milk tea": "请作者喝杯奶茶",
     "If HexFlow helps your experiments, you can support its independent development. Support is optional. The tool remains free to use.": "如果 HexFlow 给你的实验带来便利，欢迎支持独立开发。打赏完全自愿，工具依然免费使用。",
     "Support link coming soon.": "打赏链接即将上线。",
