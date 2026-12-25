@@ -118,9 +118,18 @@ def describe_draft(draft):
         units = {f.name: f.unit for f in template.fields}
         for name, value in draft.decoded:
             lines.append(f"{name}: {value:.12g} {units[name]}")
-        lines += [tr("Matches extracted reference readings") + f": {len(draft.matched)}/{len(template.fields)}"]
+        if draft.reference_count or draft.matched:
+            lines += [tr("Matches extracted reference readings") + f": {len(draft.matched)}/{draft.reference_count or len(draft.matched)}"]
+        else:
+            lines += [tr("No reference readings available for comparison.") ]
     if draft.warnings:
-        lines += ["", tr("Review warnings"), *draft.warnings]
+        lines += ["", tr("Review warnings")]
+        for warning in draft.warnings:
+            prefix = "Source quotation could not be located: "
+            if warning.startswith(prefix):
+                lines.append(tr("Manual quotation not exact — review the original: ") + tr(warning[len(prefix):]))
+            else:
+                lines.append(tr(warning))
     if draft.blocked:
         lines += ["", tr("Sample validation failed. Cannot load this draft.")]
     return "\n".join(lines)

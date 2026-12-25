@@ -25,6 +25,7 @@ from hexflow.protocol_editor import ProtocolEditor
 from hexflow.template_library import choose_library_entry
 from hexflow.theme import apply_theme, configure_table, mono_font
 from hexflow.brand import STUDIO, StartupSplash, brand_icon
+from hexflow.updater import VERSION
 
 # 默认示例路径从代码位置计算，而不是依赖终端所在目录
 DEFAULT_PROTOCOL = Path(__file__).resolve().parents[1] / "protocols" / "example_sensor.json"
@@ -240,6 +241,9 @@ class HexFlowWindow(QWidget):
         self.support_button = QPushButton("About / Support")
         self.support_button.clicked.connect(self.show_support)
         nav.addWidget(self.support_button)
+        self.update_button = QPushButton("Software updates")
+        self.update_button.clicked.connect(self.show_updates)
+        nav.addWidget(self.update_button)
         author = QLabel("Made by Feiyuuu")
         author.setProperty("role", "muted")
         nav.addWidget(author)
@@ -309,6 +313,10 @@ class HexFlowWindow(QWidget):
         self.language_button.setText("English / 英文" if language == "zh" else "中文 / Chinese")
         self.update_navigation(self.currentIndex())
 
+    def show_updates(self):
+        from hexflow.update_dialog import UpdateDialog
+        UpdateDialog(self).exec()
+
     def show_support(self):
         from PySide6.QtWidgets import QDialog
         dialog = QDialog(self)
@@ -367,13 +375,26 @@ class HexFlowWindow(QWidget):
 def main():
     # QApplication 负责处理鼠标、键盘等界面事件
     # --no-splash 可用于自动化测试或不希望播放动画的用户。
+    if "--upgrade-target" in sys.argv:
+        from hexflow.update_dialog import run_after_restart
+        try:
+            target=sys.argv[sys.argv.index("--upgrade-target")+1]
+            pid=int(sys.argv[sys.argv.index("--wait-pid")+1])
+            language=sys.argv[sys.argv.index("--ui-language")+1]
+        except (IndexError,ValueError):
+            return 2
+        app=QApplication([sys.argv[0]])
+        app.setOrganizationName(STUDIO)
+        app.setApplicationName("HexFlow")
+        app.setApplicationVersion(VERSION)
+        return run_after_restart(target,pid,language)
     no_splash = "--no-splash" in sys.argv
     ai_smoke = "--self-test-offline-ai" in sys.argv
     smoke = "--self-test" in sys.argv or ai_smoke
     app = QApplication([arg for arg in sys.argv if arg not in ("--no-splash", "--self-test", "--self-test-offline-ai")])
     app.setStyle("Fusion")
     app.setApplicationName("HexFlow")
-    app.setApplicationVersion("0.2.0-rc.12")
+    app.setApplicationVersion(VERSION)
     app.setOrganizationName(STUDIO)
     app.setWindowIcon(brand_icon())
     window = HexFlowWindow()

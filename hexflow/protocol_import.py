@@ -200,9 +200,13 @@ must return status insufficient, null template and an explanation. Do not infer
 a 'no CRC' setting from silence. No sending rules or executable code.
 For a draft, include short verbatim manual evidence for the framing and each
 field, including type, scale and unit. Copy a full relevant descriptive sentence or table row, not just hexadecimal sample bytes.
+When framing details are on separate lines, quote ONE original framing line verbatim;
+never combine separate lines, add headings, or paraphrase them.
 Use status insufficient when required facts are missing or contradictory.
 Copy a complete documented RESPONSE sample as space-separated HEX when present;
-otherwise sample_hex is empty. Include expected physical values only if explicitly
+otherwise sample_hex is empty. A CRC placeholder (for example <CRC_L> <CRC_H>)
+is not a real byte: leave sample_hex and expected empty for such a format-only
+example. Do not truncate or invent placeholder bytes. Include expected physical values only if explicitly
 documented for that very sample; do not calculate or fabricate expected values.
 Use the same field names in expected as the template. Keep notes concise.
 Every result is an unverified draft requiring human review."""
@@ -288,6 +292,7 @@ class ImportDraft:
     warnings: tuple[str, ...] = ()
     blocked: bool = False
     sample_text: str = ""
+    reference_count: int = 0
 
 
 def prepare_source(source):
@@ -332,6 +337,30 @@ def _sample_in_source(frame, source):
     byte_patterns = [rf"(?:0x)?{b:02x}" for b in frame]
     pattern = r"(?<![0-9a-z])" + r"[\s,:-]*".join(byte_patterns) + r"(?![0-9a-z])"
     return bool(re.search(pattern, source, re.IGNORECASE))
+
+
+# Only explicit, ordered, low/high CRC placeholders are accepted as format-only
+# examples. Matching the actual prefix against the source prevents a model from
+# downgrading an arbitrary truncated or invalid real sample into a usable draft.
+_CRC_LOW = r"<\s*CRC[_ -]?(?:L|LO|LOW)\s*>"
+_CRC_HIGH = r"<\s*CRC[_ -]?(?:H|HI|HIGH)\s*>"
+_CRC_PLACEHOLDER_TAIL = r"[ \t,;:-]+" + _CRC_LOW + r"[ \t,;:-]+" + _CRC_HIGH
+
+
+def _format_only_crc_sample(sample_hex, source, spec):
+    if not spec.crc16:
+        return False
+    # Some models copy the placeholders, others return just the numeric prefix.
+    prefix = re.sub(_CRC_PLACEHOLDER_TAIL + r"\s*$", "", sample_hex, flags=re.I)
+    try:
+        data = parse_hex(prefix)
+    except ValueError:
+        return False
+    if len(data) != spec.frame_length - 2 or not data.startswith(spec.header):
+        return False
+    bytes_pattern = r"[ \t,;:-]*".join(rf"(?:0x)?{b:02x}" for b in data)
+    pattern = r"(?<![0-9a-z])" + bytes_pattern + _CRC_PLACEHOLDER_TAIL + r"(?![0-9a-z])"
+    return bool(re.search(pattern, source, re.I))
 
 
 def parse_draft(raw, source, mode="fixed"):
@@ -437,6 +466,13 @@ def parse_draft(raw, source, mode="fixed"):
         raise ValueError("AI draft expected values are invalid.")
     values, matched = {}, []
     blocked = mode != "fixed" and any(w.startswith("Source quotation") for w in warnings)
+    format_only = mode == "fixed" and bool(sample_hex) and _format_only_crc_sample(sample_hex, source, spec)
+    if format_only:
+        # This is a protocol layout example, not a measured response. Do not
+        # calculate missing CRC bytes or claim verified reference readings.
+        warnings.append("The manual uses CRC placeholders; example is incomplete. Draft not sample-verified. Obtain a real complete response before use.")
+        sample_hex = ""
+        expected = []
     if sample_hex or sample_text:
         sample = (encode_manual_line(sample_text, spec) if mode == "ascii" else parse_hex(sample_hex))
         if mode == "fixed" and len(sample) != spec.frame_length:
@@ -454,7 +490,8 @@ def parse_draft(raw, source, mode="fixed"):
                 warnings.append(f"Documented sample could not be decoded: {error}")
                 blocked = True
     else:
-        warnings.append("No documented response sample; decoding has not been verified.")
+        if not format_only:
+            warnings.append("No documented response sample; decoding has not been verified.")
         if expected:
             raise ValueError("Expected readings require a documented sample response.")
     seen = set()
@@ -472,7 +509,10 @@ def parse_draft(raw, source, mode="fixed"):
                 warnings.append(f"Sample mismatch for {field}: decoded {values[field]:.12g}, extracted expected {expected_value:.12g}")
                 blocked = True
     if (sample_hex or sample_text) and len(matched) < len(fields):
-        warnings.append("Not all fields have extracted matching reference readings.")
+        if values and not expected:
+            warnings.append("Sample decoded successfully, but no reference readings were provided or extracted.")
+        else:
+            warnings.append("Not all fields have extracted matching reference readings.")
     # 串口和发送请求由程序直接核对原文，而不是让模型生成指令。
     # 不可用的解码草稿绝不附带待发送指令。
     if not blocked:
@@ -482,7 +522,7 @@ def parse_draft(raw, source, mode="fixed"):
         evidence.extend(connection_evidence)
         warnings.extend(connection_warnings)
     return ImportDraft(template, notes, tuple(evidence), sample_hex,
-                       tuple(values.items()), tuple(matched), tuple(warnings), blocked, sample_text)
+                       tuple(values.items()), tuple(matched), tuple(warnings), blocked, sample_text, len(expected))
 
 
 def _request_draft(source, model, correction="", mode="fixed"):

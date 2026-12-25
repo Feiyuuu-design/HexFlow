@@ -1,3 +1,12 @@
+# 0.2.0-beta.2 — candidate
+
+- AI fixed-frame importer now recognises explicit CRC low/high placeholders in an original format-only example and leaves the draft sample-unverified. Genuine truncated, corrupted or fabricated samples are still rejected. CRC decoding remains enabled.
+- Distinguishes an absent reference reading from a decoded mismatch; makes original-source quotation warnings bilingual and clearer; requests exact verbatim framing evidence instead of paraphrases.
+- Adds user-initiated software updates, using only the official versioned GitHub program ZIP and the API-provided SHA-256. Offline model files do not need to be downloaded again. A previous-version backup is retained; do not delete it before testing.
+- Existing beta.1 users must once run the new lightweight package from a separate folder, then use Software updates → Upgrade an existing installation. Close the old program first. Later updates can be downloaded and installed within the software.
+- Windows native migration test and real bundled inference remain release gates; original beta.1 packages stay available until the beta.2 candidates are verified.
+- Update integrity uses HTTPS and GitHub SHA-256, not independent publisher signing. Mac build is ad-hoc signed and not notarized; Windows is not Authenticode-signed. Do not disable OS security protections.
+
 # HexFlow release notes
 
 ## Unreleased

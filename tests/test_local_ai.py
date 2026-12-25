@@ -40,6 +40,8 @@ def test_private_command(cpu):
 
 
 def test_cpu_fallback_and_cleanup(monkeypatch):
+    # The native child and HTTP calls are mocked in this unit test.
+    monkeypatch.setattr(ai, "_private_port", lambda: 12345)
     started = []
     closed = []
     def launch(cmd, **kwargs):
@@ -58,6 +60,8 @@ def test_cpu_fallback_and_cleanup(monkeypatch):
 
 
 def test_inference_error_no_retry_cleanup(monkeypatch):
+    # The native child and HTTP calls are mocked in this unit test.
+    monkeypatch.setattr(ai, "_private_port", lambda: 12345)
     process = object()
     closed = []
     monkeypatch.setattr(ai.subprocess, "Popen", lambda *a, **kw: process)
@@ -119,6 +123,8 @@ def test_embedded_routing_uses_existing_validation(monkeypatch):
 
 
 def test_cpu_only_packaged_runtime(monkeypatch):
+    # The native child and HTTP calls are mocked in this unit test.
+    monkeypatch.setattr(ai, "_private_port", lambda: 12345)
     started = []
     process = object()
     monkeypatch.setattr(ai, "_launch", lambda command, *_: started.append(command) or process)
