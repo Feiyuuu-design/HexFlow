@@ -1,4 +1,4 @@
-"""Native CI migration test on a disposable copy of the actual beta.1 ZIP."""
+"""Native CI migration test on a disposable copy of the actual previously released ZIP."""
 import hashlib
 import os
 from pathlib import Path
@@ -24,4 +24,4 @@ assert model.read_bytes()==b"original offline model sentinel"
 assert custom.read_text(encoding="utf-8")=="custom user data"
 assert hashlib.sha256((backup/"HexFlow.exe").read_bytes()).hexdigest()==old_hash
 assert hashlib.sha256((target/"HexFlow.exe").read_bytes()).hexdigest()==hashlib.sha256((source/"HexFlow.exe").read_bytes()).hexdigest()
-print("Native beta.1 migration, model preservation and backup verified.")
+print("Native previous-version migration, model preservation and backup verified.")

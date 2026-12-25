@@ -24,7 +24,7 @@ from urllib.parse import urlsplit
 import uuid
 import zipfile
 
-VERSION = "0.2.0-beta.2"
+VERSION = "0.2.0-beta.3"
 REPOSITORY = "Feiyuuu-design/HexFlow"
 RELEASES = f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=20"
 RELEASE_PAGE = f"https://github.com/{REPOSITORY}/releases"
@@ -35,6 +35,7 @@ ASSET_NAMES = {
 MAX_ARCHIVE = 160 * 1024**2
 MAX_EXPANDED = 600 * 1024**2
 MAX_METADATA = 2 * 1024**2
+MAX_RELEASE_NOTES = 12_000
 WINDOWS_MANAGED = ("HexFlow.exe", "_internal", "Start HexFlow.cmd",
                    "WINDOWS-FIRST-START.txt", "WINDOWS-SYSTEM-RUNTIME.json")
 WIN_REQUIRED = WINDOWS_MANAGED[:2]
@@ -47,6 +48,29 @@ class Update:
     size: int
     sha256: str
     platform: str
+    release_notes: str = ""
+
+
+def announcement_text(body, language):
+    """Display only bounded plain text from official release metadata.
+
+    Bilingual release notes may contain HEXFLOW_NOTES_EN/ZH blocks. A release
+    without those blocks still shows its original text; no HTML, scripts,
+    images or external links are loaded by the announcement widget.
+    """
+    if not isinstance(body, str):
+        return ""
+    language = "ZH" if language == "zh" else "EN"
+    match = re.search(
+        rf"<!--\s*HEXFLOW_NOTES_{language}\s*-->(.*?)<!--\s*/HEXFLOW_NOTES_{language}\s*-->",
+        body, flags=re.DOTALL,
+    )
+    text = match.group(1) if match else body
+    # Remove invisible control/bidi overrides; keep newlines and tabs.
+    text = "".join(c for c in text if c in "\n\t" or (ord(c) >= 32 and not 0x202A <= ord(c) <= 0x202E and not 0x2066 <= ord(c) <= 0x2069))
+    if len(text) > MAX_RELEASE_NOTES:
+        text = text[:MAX_RELEASE_NOTES] + "\n…"
+    return text.strip()
 
 
 def version_key(tag):
@@ -94,7 +118,11 @@ def select_update(releases, target, current=VERSION):
                     or type(size) is not int or not 0 < size <= MAX_ARCHIVE
                     or not isinstance(digest, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest)):
                 continue
-            updates.append((key, Update(tag.removeprefix("v"), url, size, digest[7:], target)))
+            body = release.get("body")
+            body = body if isinstance(body, str) else ""
+            # Keep only bounded announcement content; the download is still
+            # determined exclusively from the allowlisted asset metadata.
+            updates.append((key, Update(tag.removeprefix("v"), url, size, digest[7:], target, body[:MAX_METADATA])))
     if not updates:
         return None
     return max(updates, key=lambda item: item[0])[1]

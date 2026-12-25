@@ -64,7 +64,7 @@ if macos:
         info_plist={
             "CFBundleDisplayName": "HexFlow",
             "CFBundleShortVersionString": "0.2.0",
-            "CFBundleVersion": "0.2.0.2",
+            "CFBundleVersion": "0.2.0.3",
             "NSHumanReadableCopyright": "© Feiyuuu Studio",
             "NSHighResolutionCapable": True,
             "LSApplicationCategoryType": "public.app-category.developer-tools",

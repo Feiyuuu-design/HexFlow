@@ -4,9 +4,10 @@ from pathlib import Path
 import sys
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot, Qt
-from PySide6.QtWidgets import QDialog, QVBoxLayout, QMessageBox, QProgressBar
-from hexflow.i18n import QLabel, QPushButton, QFileDialog, tr
+from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QMessageBox, QProgressBar, QPlainTextEdit
+from hexflow.i18n import QLabel, QPushButton, QFileDialog, tr, current_language
 from hexflow import updater
+from hexflow.local_ai import runtime_directory
 
 
 class Signals(QObject):
@@ -75,45 +76,76 @@ class UpdateDialog(WorkDialog):
     def __init__(self,parent):
         super().__init__(parent)
         self.setWindowTitle(tr("Software updates"))
+        self.resize(640, 465)
+        self.setMinimumWidth(520)
         self.update=None
         self.staged=None
+        self.packaged=bool(getattr(sys,"frozen",False))
+        self.status.setProperty("role","status")
         self.status.setText(tr("Installed version: ")+updater.VERSION)
         self.info=QLabel("Program-only updates keep the offline AI model and settings. A backup of the previous program is retained.")
         self.info.setWordWrap(True)
         self.layout.addWidget(self.info)
+        self.choice=QLabel("Choose whether to download now or keep using this version. Nothing is installed without your confirmation.")
+        self.choice.setWordWrap(True)
+        self.layout.addWidget(self.choice)
         self.check=QPushButton("Check for updates")
         self.check.clicked.connect(self.check_now)
         self.layout.addWidget(self.check)
         self.download=QPushButton("Download update")
+        self.download.setProperty("role","primary")
         self.download.clicked.connect(self.download_now)
-        self.download.setEnabled(False)
-        self.layout.addWidget(self.download)
         self.install=QPushButton("Install and restart")
+        self.install.setProperty("role","primary")
         self.install.clicked.connect(self.install_now)
-        self.install.setEnabled(False)
-        self.layout.addWidget(self.install)
+        self.close_button=QPushButton("Not now")
+        self.close_button.clicked.connect(self.reject)
+        self.close_button.setDefault(True)
+        actions=QHBoxLayout()
+        actions.addWidget(self.download)
+        actions.addWidget(self.install)
+        actions.addWidget(self.close_button)
+        self.layout.addLayout(actions)
         self.bootstrap=QPushButton("Upgrade an existing installation…")
         self.bootstrap.clicked.connect(self.upgrade_existing)
         self.layout.addWidget(self.bootstrap)
-        self.close_button=QPushButton("Close")
-        self.close_button.clicked.connect(self.reject)
-        self.layout.addWidget(self.close_button)
-        if not getattr(sys,"frozen",False):
-            self.check.setEnabled(False)
-            self.bootstrap.setEnabled(False)
+        self.bootstrap.setVisible(not runtime_directory().exists())
+        self.notes_title=QLabel("Installed version announcement")
+        self.notes_title.setProperty("role","section")
+        self.layout.addWidget(self.notes_title)
+        self.notes=QPlainTextEdit()
+        self.notes.setReadOnly(True)
+        self.notes.setMinimumHeight(150)
+        self.notes.setAccessibleName(tr("Update announcement"))
+        self.layout.addWidget(self.notes,1)
+        self.show_announcement()
+        self.toggle(False)
+        if not self.packaged:
             self.status.setText(tr("Update installation is available in packaged builds only."))
 
+    def show_announcement(self):
+        if self.update is None:
+            self.notes_title.setText("Installed version announcement")
+            text=tr("• Choose whether to update or keep using the current version.\n• Read bilingual update announcements before downloading.\n• Full offline editions include the same program and the existing Qwen model.\n• CRC format-only examples generate unverified drafts; real invalid frames still fail validation.")
+        else:
+            self.notes_title.setText("Available update announcement")
+            text=updater.announcement_text(self.update.release_notes,current_language()) or tr("No announcement was provided for this release.")
+        # Never interpret remote release text as executable HTML or navigate links.
+        self.notes.setPlainText(text)
+        self.notes.verticalScrollBar().setValue(0)
+
     def toggle(self,busy):
-        self.check.setEnabled(not busy)
-        self.download.setEnabled(not busy and self.update is not None and self.staged is None)
-        self.install.setEnabled(not busy and self.staged is not None)
-        self.bootstrap.setEnabled(not busy)
+        self.check.setEnabled(self.packaged and not busy)
+        self.download.setEnabled(self.packaged and not busy and self.update is not None and self.staged is None)
+        self.install.setEnabled(self.packaged and not busy and self.staged is not None)
+        self.bootstrap.setEnabled(self.packaged and not busy)
         self.close_button.setEnabled(not busy)
 
     @Slot()
     def check_now(self):
         self.update=None
         self.staged=None
+        self.show_announcement()
         self.toggle(True)
         self.status.setText(tr("Checking the official GitHub release…"))
         self.run_task(lambda _: updater.check_update(),self.checked)
@@ -123,9 +155,10 @@ class UpdateDialog(WorkDialog):
         if error:
             self.status.setText(tr("Update check failed: ")+error)
         elif result:
-            self.status.setText(tr("Update available: ")+f"{result.version} · {result.size/1024**2:.1f} MiB")
+            self.status.setText(tr("Installed version: ")+updater.VERSION+"\n"+tr("Update available: ")+f"{result.version} · {result.size/1024**2:.1f} MiB")
         else:
             self.status.setText(tr("No newer verified program package is available."))
+        self.show_announcement()
         self.toggle(False)
 
     @Slot()

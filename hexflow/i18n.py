@@ -6,6 +6,13 @@ from PySide6 import QtWidgets as Qt
 _language = "en"
 TEXT = {
     "Software updates": "软件更新", "Check for updates": "检查更新",
+    "Not now": "暂不更新",
+    "Update announcement": "更新公告",
+    "Installed version announcement": "当前版本公告",
+    "Available update announcement": "新版本更新公告",
+    "No announcement was provided for this release.": "此版本暂未提供更新公告。",
+    "Choose whether to download now or keep using this version. Nothing is installed without your confirmation.": "可选择下载更新，也可继续使用当前版本。未经确认不会安装任何更新。",
+    "• Choose whether to update or keep using the current version.\n• Read bilingual update announcements before downloading.\n• Full offline editions include the same program and the existing Qwen model.\n• CRC format-only examples generate unverified drafts; real invalid frames still fail validation.": "• 更新由你决定，可以下载或暂不更新。\n• 下载前可阅读中英文版本更新公告。\n• 完整离线版随附本版本程序及原有 Qwen 模型。\n• CRC 格式示例可生成待验证草稿，真实错误帧仍会被拦截。",
     "Download update": "下载更新", "Install and restart": "安装并重启",
     "Upgrade an existing installation…": "升级已有安装…",
     "Installed version: ": "当前版本：",
@@ -244,6 +251,10 @@ def tr(value):
         for en, zh in [(" Model features", " 模型特征"), (" Outside uncertainty", " 超出不确定度"), (" Measurements", " 实测点"), (" Model", " 模型")]:
             value = value.replace(en, zh)
     return value
+
+def current_language():
+    return _language
+
 
 def set_language(root, language):
     """原地更新标签；阻止组合框信号，不清空实验数据或重设选项。"""

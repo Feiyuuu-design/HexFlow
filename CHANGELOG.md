@@ -1,4 +1,10 @@
-# 0.2.0-beta.2 — candidate
+# 0.2.0-beta.3 — candidate
+
+- Add a dedicated scrollable, bilingual update announcement panel. The installed version shows bundled notes; after an explicit check, show the verified available release's notes as plain text.
+- Provide explicit Download update, Install and restart, and Not now actions; no automatic download or installation.
+- Build matching program-only and full offline AI editions from the same source revision. Existing installations continue using program-only updates and retain the model.
+
+# 0.2.0-beta.2
 
 - AI fixed-frame importer now recognises explicit CRC low/high placeholders in an original format-only example and leaves the draft sample-unverified. Genuine truncated, corrupted or fabricated samples are still rejected. CRC decoding remains enabled.
 - Distinguishes an absent reference reading from a decoded mismatch; makes original-source quotation warnings bilingual and clearer; requests exact verbatim framing evidence instead of paraphrases.
